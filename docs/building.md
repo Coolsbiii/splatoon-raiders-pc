@@ -127,6 +127,7 @@ change passes these, all run with `.venv`:
 | `tests\codec_abi_test.py`, `tests\jcms_abi_test.py`, `tests\system_services_test.py`, `tests\nvn_version_test.py` | the `nn::codec` VP9 ABI, the Jcms peripheral stubs, the system service host bindings and the NVN minor version per target | no |
 | `tests\input_script_test.py --cc <clang>` | the scripted input parser and scheduler (`runtime/input_script.c`) on synthetic clocks: ticks, timed events, holds, mixed scripts, the landing summary | no |
 | `tests\fg_pace_test.py --cc <clang>` | the pacing arithmetic of the frame generation (`runtime/fg_pace.h`) on a synthetic clock: the interval average, its clamps, the hitch rule, even spacing | no |
+| `tests\snap_area_test.py --cc <clang>` | the changed area of a copied render target (`runtime/snap_area.h`): copying only that area keeps the copy equal to the image, for random paints | no |
 | `tests\aoc_romfs_test.py --cc <clang>` | the add-on content reader on synthetic TOTKRFS1 packs: bad and unsorted indexes, EOF reads, handle table, unmount and remount, `ListAddOnContent` paging | no |
 | `tests\shared_map_test.py --cc <clang>` | the address space bookkeeping (`runtime/memory.c`) with `MapSharedMemory`: `QueryMemory` around the range, refused overlaps, 200,000 random thread stacks | no |
 | `tests\signed_zero_spirv_test.py --cc <clang> --spirv-val <spirv-val> --out <dir>` | the shader rewrite that keeps signed zeros (`runtime/spirv_float_controls.c`) on small modules, and which stages get it for each `TOTK_SIGNED_ZERO`, driver and capability | no |
