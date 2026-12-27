@@ -14,7 +14,7 @@ files are in this repository and none will be. The build reads the user's own du
 
 | Item | Value |
 |---|---|
-| Dump root | `C:\Trucs jsp\Crack\Splatoon Raiders\SW2-dumpster` |
+| Dump root | the folder named in `config.local.toml` (ignored) |
 | ExeFS | `base\exefs` (`main`, `sdk`, `subsdk0`, `rtld`, `main.npdm`) |
 | RomFS | `base\romfs`, 46,339 files, 12.7 GiB |
 | Update | `updates\65536` (complete ExeFS, incremental RomFS overlay) |
