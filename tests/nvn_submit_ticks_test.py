@@ -53,7 +53,7 @@ def main():
     texts = {name: (source / 'runtime' / name).read_text() for name in
              ('nvn_api_core.c', 'vk_backend.c', 'vk_exec.c', 'vk_exec_xfer.c')}
     core, backend, execute, xfer = (texts[x] for x in texts)
-    api = 'uint64_t submitted_ticks' in function(backend, 'static uint64_t vk_be_submit(')
+    api = 'uint64_t submitted_ticks' in function(backend, 'static uint64_t vk_be_submit_async(')
     globals_ = core[core.index('#define LOD_RING'):core.index('NVN_API(nvnQueueSubmitCommands)')]
     types = backend[backend.index('enum { RI_SUBMIT'):backend.index('#define RQ_CAP')]
     callback = xfer[xfer.index('static void write_counter_at('):xfer.index('// Reports queued by the replay')]
@@ -66,7 +66,7 @@ def main():
                     '@COUNTERS@': callback + function(xfer, 'static void report_counter('),
                     '@RECORD@': record,
                     '@BACKEND@': function(backend, 'static uint64_t submit_sync(') + '\n' +
-                                 function(backend, 'static uint64_t vk_be_submit('),
+                                 function(backend, 'static uint64_t vk_be_submit_async('),
                     '@FRONTEND@': function(core, 'NVN_API(nvnQueueSubmitCommands)'), '@SUBMIT_BRANCH@': branch}
     fixture = (ROOT / 'tests/nvn_submit_ticks.c').read_text()
     for key, value in replacements.items():

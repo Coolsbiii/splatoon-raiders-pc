@@ -19,6 +19,10 @@ extern void f_7002466510(Cpu *c);
 uint64_t rt_raiders_pitch_map(void) { return 0x7002467510ull; }
 GuestFn rt_dispatch_lookup(uint64_t pc) { assert(pc == rt_raiders_pitch_map()); return f_7002466510; }
 GfxStats gfx_counters;
+static uint64_t now_ns;
+static int tick;
+uint64_t plat_now_ns(void) { return now_ns; }
+int raiders_tick_active(void) { return tick; }
 
 void plat_mutex_lock(PlatMutex *m) { assert(!m->p); m->p = m; }
 void plat_mutex_unlock(PlatMutex *m) { assert(m->p); m->p = NULL; }
@@ -32,6 +36,7 @@ void rt_register_host(uint64_t addr, GuestFn f) {
 }
 int input_blocks_mouse(void) { return g_menu || g_block; }
 double cfg_double(const char *key) { assert(!strcmp(key, "TOTK_MOUSE_SENS")); return sensitivity; }
+void input_camera_sens(float out[2]) { out[0] = out[1] = 1; }
 int cfg_bool(const char *key) { assert(!strcmp(key, "TOTK_MOUSE_INVERT_Y")); return inverse; }
 const char *cfg_get(const char *key) { assert(!strcmp(key, "TOTK_INPUT")); return NULL; }
 int ikb_foreground(void) { return foreground; }
@@ -158,6 +163,15 @@ int main(void) {
     foreground = 0; near(update(0, 500, 100), 0); foreground = 1;
     gfx_counters.frames += 8; near(update(0, 999, 999), 0);
     assert(!raw_x && !raw_y);
+    // With the fixed tick, more than four presents between two updates end the orbit only after five 60 Hz frames.
+    tick = 1;
+    gfx_counters.frames += 8; now_ns += 20000000;
+    near(update(0, 50, 0), -6.4f);
+    gfx_counters.frames += 8; now_ns += 90000000;
+    near(update(0, 999, 999), 0);
+    now_ns += 90000000;   // few presents: a slow frame, not a pause
+    near(update(0, 50, 0), -6.4f);
+    tick = 0;
     near(view_degrees(), -7.5f + 3.2f);
     update(0, 0, 2000); near(view_degrees(), 60);
     update(0, 0, -10); near(view_degrees(), 60 - 1.28f);

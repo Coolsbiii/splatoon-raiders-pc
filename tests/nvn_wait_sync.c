@@ -44,6 +44,19 @@ static int checks, failures;
 #define CHECK(c, text) do { checks++; if (!(c)) { failures++; fprintf(stderr, "FAIL: %s\n", text); } } while (0)
 
 unsigned rt_trace;
+void raiders_wide_scissor(uint64_t lr, uint64_t x19, uint64_t x20, int *x, int *w) {
+    (void)lr; (void)x19; (void)x20; (void)x; (void)w;
+}
+void rt_logf(const char *fmt, ...) { (void)fmt; }
+void perf_tl(const char *what, uint64_t a, uint64_t b) { (void)what; (void)a; (void)b; }
+// The Raiders fixed tick is off here: a dead handle stays fatal.
+int raiders_tick_dead_handle(int *log) { (void)log; return 0; }
+void raiders_tick_fatal_note(void) {}
+void rt_guest_dump(Cpu *c) { (void)c; abort(); }
+void rt_fatal_guest(Cpu *c, const char *fmt, ...) { (void)c; (void)fmt; abort(); }
+const char *rt_guest_name(uint64_t pc, char *buf, int size) { (void)pc; (void)buf; (void)size; abort(); }
+int hdr_trace_hit(const Cpu *c, const char *name) { (void)c; (void)name; return 0; }
+void hdr_trace_dump(const char *name, const void *p) { (void)name; (void)p; abort(); }
 // Explicit off diagnostic provider; ordering assertions exercise the real recorder/submit path.
 void nvn_mode_trace(unsigned kind, uint64_t cb, uint64_t handle, uint32_t value, uint64_t submit) {
     (void)kind; (void)cb; (void)handle; (void)value; (void)submit;
@@ -121,7 +134,7 @@ static void join(Thread t) { pthread_join(t, NULL); }
 static PlatMutex latch = PLAT_MUTEX_INIT;
 static PlatCond changed = PLAT_COND_INIT;
 static int async_mode, producer_call, callback_release, callback_done, wait_entered, consumer_entered;
-static uint64_t issued, gpu_reached, done, replayed, target, waited, producer_no;
+static uint64_t issued, gpu_reached, done, target, waited;
 static uint32_t source, next_source, captured[2];
 static uint64_t batch[2], queued[2];
 static int backend_copy_lock_available;
@@ -131,8 +144,11 @@ static const p_push_const *push(uint64_t h) {
     return NULL;
 }
 int gfx_replay_async(void) { return async_mode; }
-uint64_t gfx_replayed_submits(void) {
-    plat_mutex_lock(&latch); uint64_t n = replayed; plat_mutex_unlock(&latch); return n;
+static uint32_t recorded(uint64_t handle) {   // the first push of a live recording, not of a submitted copy
+    uint64_t record = nvn_record_acquire(handle);
+    uint32_t w = push(record)->w[0];
+    nvn_submit_release(&record, 1);
+    return w;
 }
 static uint64_t backend_done(void) {
     plat_mutex_lock(&latch); uint64_t n = done; plat_mutex_unlock(&latch); return n;
@@ -150,7 +166,6 @@ static uint64_t backend_submit(const uint64_t *handles, int n, uint64_t submitte
     plat_mutex_lock(&latch);
     uint64_t f = ++issued;
     if (producer_call) {
-        producer_no = nvn_submit_count();
         gpu_reached = f;              // GPU signal precedes the deliberately latched CPU completion callback
     } else {
         if (n != 2) abort();
@@ -165,7 +180,7 @@ static uint64_t backend_submit(const uint64_t *handles, int n, uint64_t submitte
     plat_mutex_unlock(&latch);
     return f;
 }
-static const GfxBackend backend = {.submit=backend_submit, .fence_done=backend_done, .fence_wait=backend_wait};
+static const GfxBackend backend = {.submit=backend_submit, .submit_async=backend_submit, .fence_done=backend_done, .fence_wait=backend_wait};
 const GfxBackend *gfx_backend(void) { return &backend; }
 
 static THREAD_RETURN complete_producer(void *arg) {
@@ -180,7 +195,6 @@ static THREAD_RETURN complete_producer(void *arg) {
     backend_copy_lock_available = live;
     source = next_source;             // producer CPU completion callback
     callback_done = 1;
-    replayed = producer_no;
     done = target;                   // publish only after callback, as vk_sync completion_main does
     plat_cond_broadcast(&changed);
     plat_mutex_unlock(&latch);
@@ -253,7 +267,7 @@ static void scenario(int async) {
         CALL(nvnQueueFenceSync, U(&queue), U(s), NVN_SYNC_CONDITION_ALL_GPU_COMMANDS_COMPLETE, 0);
         producer_call = 0;
         target = s->fence;
-        uint32_t before[2] = {push(batch[0])->w[0], push(batch[1])->w[0]};
+        uint32_t before[2] = {recorded(batch[0]), recorded(batch[1])};
         plat_mutex_lock(&latch);
         callback_release = callback_done = wait_entered = consumer_entered = backend_copy_lock_available = 0;
         waited = 0;
@@ -266,7 +280,7 @@ static void scenario(int async) {
         CHECK(gpu_reached >= target && done < target, "GPU timeline is reached while host completion is still pending");
         CHECK(wait_entered && waited == target, "wait reads the current QueueFenceSync value at submit");
         CHECK(!consumer_entered && !callback_done, "raw GPU reach does not release consumer before CPU callback");
-        CHECK(push(batch[0])->w[0] == before[0] && push(batch[1])->w[0] == before[1],
+        CHECK(recorded(batch[0]) == before[0] && recorded(batch[1]) == before[1],
               "no deferred snapshot in an earlier handle before the late wait");
         callback_release = 1;
         plat_cond_broadcast(&changed);
@@ -279,10 +293,14 @@ static void scenario(int async) {
             CHECK(queued[0] != previous_queued[0], "pending asynchronous resubmit clones deferred data");
             CHECK(push(previous_queued[0])->w[0] == previous_value, "earlier queued snapshot stays immutable");
         }
-        previous_queued[0] = queued[0]; previous_queued[1] = queued[1];
+        if (async) {   // the submission before this one is replayed
+            if (round) nvn_submit_release(previous_queued, 2);
+            previous_queued[0] = queued[0]; previous_queued[1] = queued[1];
+        }
         previous_value = captured[0];
         protect(s, 0);
-        gfx_null_backend.submit(queued, 2, 0); // actual backend traversal must never reread the pointer
+        // actual backend traversal must never reread the pointer; a synchronous submission is already released
+        if (async) gfx_null_backend.submit(queued, 2, 0);
         protect(s, 1);
     }
     // An initialized but unfenced sync emits no SDK wait; window acquire's fence0 is already complete.
@@ -291,11 +309,13 @@ static void scenario(int async) {
         if (acquired) s->fenced = 3;
         wait_entered = 0;
         source = 0x33333333;
-        if (async) nvn_submit_prepare_async(batch, queued, 2); else nvn_submit_prepare(batch, 2);
+        uint64_t prepared[2];
+        nvn_submit_prepare(batch, prepared, 2);
         CHECK(!wait_entered, "unfenced and acquired syncs need no backend wait");
-        CHECK(push(async?queued[0]:batch[0])->w[0] == source, "satisfied wait still refreshes deferred data");
+        CHECK(push(prepared[0])->w[0] == source, "satisfied wait still refreshes deferred data");
+        nvn_submit_release(prepared, 2);
     }
-    plat_mutex_lock(&latch); replayed = nvn_submit_count(); plat_mutex_unlock(&latch);
+    if (async) nvn_submit_release(previous_queued, 2);
     for (int i = 0; i < 2; i++) {
         CALL(nvnCommandBufferAddControlMemory, U(&cmds[i]), U(control[i]), sizeof control[i]);
         CALL(nvnCommandBufferFinalize, U(&cmds[i]));

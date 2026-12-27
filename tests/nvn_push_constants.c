@@ -39,7 +39,15 @@ static uint64_t call(void (*fn)(Cpu *), const uint64_t args[8]) {
 
 // Only the recorder and submit resolver are linked. These replace unrelated host services; the test is single-threaded.
 unsigned rt_trace;
-static uint64_t replayed;
+void raiders_wide_scissor(uint64_t lr, uint64_t x19, uint64_t x20, int *x, int *w) {
+    (void)lr; (void)x19; (void)x20; (void)x; (void)w;
+}
+// The Raiders fixed tick is off here: a dead handle stays fatal.
+int raiders_tick_dead_handle(int *log) { (void)log; return 0; }
+void raiders_tick_fatal_note(void) {}
+void rt_guest_dump(Cpu *c) { (void)c; abort(); }
+void rt_fatal_guest(Cpu *c, const char *fmt, ...) { (void)c; (void)fmt; abort(); }
+const char *rt_guest_name(uint64_t pc, char *buf, int size) { (void)pc; (void)buf; (void)size; abort(); }
 void nvn_called(uint8_t *seen, const char *name) { (void)seen; (void)name; }
 // This fixture tests recording, not diagnostics; the real trace has its own concurrent packet.
 void nvn_mode_trace(unsigned kind, uint64_t cb, uint64_t handle, uint32_t value, uint64_t submit) {
@@ -52,7 +60,6 @@ void plat_mutex_lock(PlatMutex *m) { (void)m; }
 void plat_mutex_unlock(PlatMutex *m) { (void)m; }
 void plat_mutex_lock_shared(PlatMutex *m) { (void)m; }
 void plat_mutex_unlock_shared(PlatMutex *m) { (void)m; }
-uint64_t gfx_replayed_submits(void) { return replayed; }
 const GfxBackend *gfx_backend(void) { rt_fatal("unexpected sync wait in push-constant fixture"); return NULL; }
 void rt_log(const char *fmt, ...) {
     va_list ap;
@@ -117,7 +124,6 @@ static const p_push_const *push_at(uint64_t handle, int index) {
     return NULL;
 }
 static void finish(NVNcommandBuffer *cmd, void *control, uint64_t handle) {
-    replayed = nvn_submit_count();
     CALL(nvnCommandBufferAddControlMemory, U(cmd), U(control), 0x1000);
     CHECK(!nvn_handle_live(handle), "control-memory reuse retires the recording");
     CALL(nvnCommandBufferFinalize, U(cmd));
@@ -141,14 +147,14 @@ static void deferred_snapshot(int compute) {
     immediate = 0xffffffff;
 
     uint64_t first, second;
-    nvn_submit_prepare_async(&handle, &first, 1);
+    nvn_submit_prepare(&handle, &first, 1);
     const p_push_const *a = push_at(first, 0), *imm = push_at(first, 1);
     CHECK(a && a->compute == compute && a->table == 1 && a->offset == 0x10 && a->bytes == 4 && a->w[0] == *source,
           "deferred five-argument push reads whole words at submit");
     CHECK(imm && imm->compute == compute && imm->table == 0 && imm->offset == 0 && imm->bytes == 4 &&
           imm->w[0] == 0x12345678, "immediate push keeps its record-time value");
     *source = 0x33334444;
-    nvn_submit_prepare_async(&handle, &second, 1);
+    nvn_submit_prepare(&handle, &second, 1);
     const p_push_const *b = push_at(second, 0);
     CHECK(first != second, "resubmitting a pending deferred recording makes a snapshot");
     CHECK(a && a->w[0] == 0x11112222, "next submit preserves the first queued submission");
@@ -156,11 +162,15 @@ static void deferred_snapshot(int compute) {
           "second submit reads the new source value");
     *source = 0x55556666;
     CHECK(b && b->w[0] == 0x33334444, "changing source after submit preserves its snapshot");
-    replayed = nvn_submit_count();
-    nvn_submit_prepare(&handle, 1);
-    a = push_at(handle, 0);
-    CHECK(a && a->w[0] == 0x55556666, "synchronous resubmit also refreshes deferred data");
+    uint64_t third;
+    nvn_submit_prepare(&handle, &third, 1);
+    const p_push_const *d = push_at(third, 0);
+    CHECK(d && d->w[0] == 0x55556666, "a further resubmit also refreshes deferred data");
     finish(&cmd, control, handle);
+    CHECK(a && a->w[0] == 0x11112222 && b && b->w[0] == 0x33334444, "submitted copies outlive the retired recording");
+    nvn_submit_release(&first, 1);
+    nvn_submit_release(&second, 1);
+    nvn_submit_release(&third, 1);
     source_free(pages);
 }
 
@@ -181,11 +191,13 @@ static void bounds(int compute) {
     uint64_t handle = CALL(nvnCommandBufferEndRecording, U(&cmd));
     source_writable(pages);
     for (unsigned i = 0; i < 64; i++) source[i] = 0xa0000000u + i;
-    nvn_submit_prepare(&handle, 1);
-    const p_push_const *p = push_at(handle, 0);
+    uint64_t record;
+    nvn_submit_prepare(&handle, &record, 1);
+    const p_push_const *p = push_at(record, 0);
     CHECK(p && p->compute == compute && p->bytes == 256 && !memcmp(p->w, source, 256),
           "deferred copy clamps to the 256-byte table before reading source");
-    CHECK(!push_at(handle, 1), "sub-word, unaligned and out-of-table pushes are dropped");
+    CHECK(!push_at(record, 1), "sub-word, unaligned and out-of-table pushes are dropped");
+    nvn_submit_release(&record, 1);
     finish(&cmd, control, handle);
     source_free(pages);
 }
