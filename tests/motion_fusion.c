@@ -35,8 +35,46 @@ static double angle_z(MotionFusion *m) {
     return s.angle[2];
 }
 
+static double noise(double sd) {   // close to normal: the sum of 12 uniform values
+    double u = 0;
+    for (int i = 0; i < 12; i++) u += (double)rand() / RAND_MAX;
+    return (u - 6) * sd;
+}
+
+// 20 s of a flat controller turning about z at turn rad/s with a gyro bias, sensor noise that differs from sample to
+// sample, a hand's tremor at 9 Hz (amplitude in rad/s) and an accelerometer that reads g at rest: the bias learnt.
+static double learnt(double bias, double turn, double gyro_sd, double acc_sd, double tremor, double g) {
+    MotionFusion *m = motion_new();
+    srand(3);
+    for (int i = 0; i < 5000; i++) {
+        double w = tremor * sin(i * 0.004 * 2 * M_PI * 9);
+        double r[3] = {w + noise(gyro_sd), w + noise(gyro_sd), bias + turn + w + noise(gyro_sd)};
+        double a[3] = {noise(acc_sd), noise(acc_sd), -g + noise(acc_sd)};
+        motion_feed(m, a, r, t += 4000000);
+    }
+    double b = m->bias[2];
+    free(m);
+    return b;
+}
+
 int main(void) {
     int fails = 0;
+    // Real sensors at rest: an accelerometer a few percent off and noisy samples still let the bias be learnt.
+    static const struct { const char *name; double bias, turn, gyro_sd, acc_sd, tremor, g; } cases[] = {
+        {"accelerometer reads 1.04 G", 0.02, 0, 0.002, 0.003, 0, 1.04},
+        {"accelerometer reads 0.92 G", 0.02, 0, 0.002, 0.003, 0, 0.92},
+        {"noisy gyro", 0.02, 0, 0.01, 0.003, 0, 1},
+        {"noisy accelerometer", 0.02, 0, 0.002, 0.015, 0, 1},
+        // Slow aiming in a hand is no bias, however even the turn is.
+        {"aiming at 3 degrees a second", 0, 0.052, 0.002, 0.003, 0.05, 1},
+        {"aiming at 8 degrees a second", 0, 0.14, 0.002, 0.003, 0.05, 1},
+        {"aiming at 8 degrees a second, noisy hand", 0, 0.14, 0.02, 0.01, 0, 1},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        double b = learnt(cases[i].bias, cases[i].turn, cases[i].gyro_sd, cases[i].acc_sd, cases[i].tremor, cases[i].g);
+        printf("%s: bias %.5f rad/s learnt of %.5f\n", cases[i].name, b, cases[i].bias);
+        fails += fabs(b - cases[i].bias) >= 0.002;
+    }
     // A controller lying flat whose gyro reads 0.03 rad/s about z: after 3 s at rest the bias is learnt, and 4 s more
     // turn the angle by almost nothing (uncorrected, 0.03 rad/s for 4 s is 0.019 revolutions).
     MotionFusion *m = motion_new();

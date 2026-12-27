@@ -16,12 +16,15 @@
 // slowly away until the recentre button no longer brings it back (a report: "unable to reset vertical upwards tilt
 // after a while"). The Switch removes that bias itself while the controller lies still (nn::hid's gyroscope zero-drift
 // correction, on by default), so the game never sees it. Here too: when the gyro and the accelerometer both hold steady
-// for a second (every axis within 0.02 rad/s of its quarter-second mean, the acceleration within 0.03 G of its mean
-// and of 1 G), the rate it reads is taken as the bias, learnt with a one-second time constant and taken off every
-// sample before anything uses it. Steadiness, not a small rate, marks rest, so a bias larger than any threshold is
-// still found; a hand holding the controller trembles more than that and teaches nothing, and the slow turns of
-// aiming are not still. A bias above 0.2 rad/s (11 degrees a second) is no bias but a turn, and is not learnt. The bias
-// belongs to the controller: motion_bias_reset forgets it when the sensors come from another one.
+// for a second, the rate it reads is taken as the bias, learnt with a one-second time constant and taken off every
+// sample before anything uses it. Steady means that the 20 ms mean of every axis stays within 0.012 rad/s and 0.03 G of
+// its quarter-second mean. The short mean takes out most of a cheap sensor's own noise, which differs from sample to
+// sample, and keeps a hand's tremor (about 10 Hz), so the limit can stay below what a hand does: with wide limits on
+// the single samples the slow turns of aiming counted as rest and were taken off as a bias. Steadiness, not a small
+// rate, marks rest, so a bias larger than any threshold is still found. The acceleration only has to be near 1 G (15 %):
+// many accelerometers read a few percent off at rest, and a closer limit never let those learn anything (issue #72). A
+// bias above 0.2 rad/s (11 degrees a second) is no bias but a turn, and is not learnt. The bias belongs to the
+// controller: motion_bias_reset forgets it when the sensors come from another one.
 //
 // Gyro bias in the hand. A player who never lays the controller down never gives it that second of rest, so the tilt
 // kept drifting in long sessions. Gravity tells two of the three axes apart from a real turn: a bias keeps pushing the
@@ -49,6 +52,7 @@ struct MotionFusion {
     double angle[3];
     int restart;
     double bias[3], gmean[3], amean[3], still_s;   // gyro bias in rad/s, the means rest is judged by, time held still
+    double gfast[3], afast[3];   // the 20 ms means
     int means, bias_logged;
 };
 
@@ -135,20 +139,24 @@ static void integrate(double R[3][3], const double gyro[3], const double acc[3],
 // Learns the bias while the controller rests (see the top of the file) and writes the rate without it to out.
 static void zero_drift(MotionFusion *m, const double acc[3], const double gyro[3], double dt, double out[3]) {
     enum { STILL_S = 1 };
-    const double still_rate = 0.02, still_acc = 0.03, max_bias = 0.2;
+    const double still_rate = 0.012, still_acc = 0.03, max_bias = 0.2, one_g = 0.15;
     if (!m->means) {
         memcpy(m->gmean, gyro, sizeof m->gmean);
         memcpy(m->amean, acc, sizeof m->amean);
+        memcpy(m->gfast, gyro, sizeof m->gfast);
+        memcpy(m->afast, acc, sizeof m->afast);
         m->means = 1;
     }
-    double k = fmin(1, dt / 0.25), an = norm3(acc);
-    int still = fabs(an - 1) < still_acc;
+    double k = fmin(1, dt / 0.25), kf = fmin(1, dt / 0.02);
+    int still = 1;
     for (int i = 0; i < 3; i++) {
         m->gmean[i] += (gyro[i] - m->gmean[i]) * k;
         m->amean[i] += (acc[i] - m->amean[i]) * k;
-        still &= fabs(gyro[i] - m->gmean[i]) < still_rate && fabs(acc[i] - m->amean[i]) < still_acc;
+        m->gfast[i] += (gyro[i] - m->gfast[i]) * kf;
+        m->afast[i] += (acc[i] - m->afast[i]) * kf;
+        still &= fabs(m->gfast[i] - m->gmean[i]) < still_rate && fabs(m->afast[i] - m->amean[i]) < still_acc;
     }
-    still &= norm3(m->gmean) < max_bias;
+    still &= norm3(m->gmean) < max_bias && fabs(norm3(m->amean) - 1) < one_g;
     m->still_s = still ? m->still_s + dt : 0;
     if (m->still_s >= STILL_S) {
         double b = fmin(1, dt / 1.0);
