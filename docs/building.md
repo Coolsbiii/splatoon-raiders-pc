@@ -127,6 +127,7 @@ change passes these, all run with `.venv`:
 | `tests\vk_ub_batch_test.py --cc <clang>` | the batching of deferred uniform updates (`runtime/vk_ub_batch.h` and its flush in `vk_exec_draw.c`) against the one-copy-per-update path on synthetic pools | no |
 | `tests\codec_abi_test.py`, `tests\jcms_abi_test.py`, `tests\system_services_test.py`, `tests\nvn_version_test.py` | the `nn::codec` VP9 ABI, the Jcms peripheral stubs, the system service host bindings and the NVN minor version per target | no |
 | `tests\input_script_test.py --cc <clang>` | the scripted input parser and scheduler (`runtime/input_script.c`) on synthetic clocks: ticks, timed events, holds, mixed scripts, the landing summary | no |
+| `tests\ov_nfp_test.py --cc <clang>` | the amiibo reader (`runtime/ov_nfp.c`) on made-up dumps | no |
 | `tests\raiders_tick_test.py --cc <clang>` | the Raiders fixed tick (`runtime/raiders_tick.c`) on a synthetic clock: steps per frame, step phases, stalls, the catch-up present wait and the draw-only frame's rules | no |
 | `tests\fg_pace_test.py --cc <clang>` | the pacing arithmetic of the frame generation (`runtime/fg_pace.h`) on a synthetic clock: the interval average, its clamps, the hitch rule, even spacing | no |
 | `tests\snap_area_test.py --cc <clang>` | the changed area of a copied render target (`runtime/snap_area.h`): copying only that area keeps the copy equal to the image, for random paints | no |

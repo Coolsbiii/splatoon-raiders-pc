@@ -238,6 +238,10 @@
 # open to pair it with this PC; after that any button reconnects it. Do not pair it in the system's Bluetooth settings.
 # Over USB they work through SDL without this. Takes effect at the next start. docs/controls.md, "Switch 2 controllers".
 # switch2 = 0
+# Splatoon Raiders: the amiibo on the reader, the name of a dump (.bin) of your own amiibo in the amiibo folder next to
+# the executable. Choose it before the game asks for an amiibo; it is only read, never written. Empty: no reader. Changes
+# while the game runs take effect at once.
+# amiibo =
 # Which gamepad button is Switch A: nintendo (by position: east A, south B, west Y, north X), xbox (south A, east B,
 # west X, north Y, as an Xbox pad labels them; cross A on a PlayStation pad) or auto (nintendo for a pad with Nintendo
 # labels, xbox for the others). xbox_prompts: the buttons as nintendo, and the game's prompts swapped to the Xbox

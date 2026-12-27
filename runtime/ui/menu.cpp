@@ -50,6 +50,7 @@ int res_sizes(unsigned out[2], unsigned scene[2]);
 double frame_step_limit_hz(void);
 int frame_step_realtime(void);
 int rt_patch_set(const char *name);
+int ov_amiibo_dir(char *buf, size_t n);
 extern const int rt_game_version;
 extern const char rt_game_target[];   // build target: dkb100, dkb458752 or a TotK one
 // fs.h (romfs.c): romfs-patches-xbox was next to romfs-index.bin at start, and was loaded.
@@ -899,6 +900,32 @@ static const char *pad_layout_note(void) {
     return note;
 }
 
+// The dumps of the amiibo folder (ov_nfp.c), listed again each second so a file dropped there shows up.
+static void row_amiibo() {
+    enum { MAX_DUMPS = 64 };
+    static char files[MAX_DUMPS][128];
+    static int n;
+    static double next;
+    if (ImGui::GetTime() >= next) {
+        next = ImGui::GetTime() + 1;
+        n = 0;
+        char dir[PLAT_PATH_MAX];
+        if (ov_amiibo_dir(dir, sizeof dir))
+            plat_file_list(dir, ".bin", [](const char *name, void *) -> int {
+                if (strlen(name) < sizeof files[0]) strcpy(files[n++], name);
+                return n < MAX_DUMPS;
+            }, nullptr);
+    }
+    const char *vals[MAX_DUMPS + 1] = {""}, *names[MAX_DUMPS + 1] = {menu_text(UI_MENU_OFF)};
+    const char *now = cfg_value("TOTK_AMIIBO");
+    int cur = *now ? -1 : 0;
+    for (int i = 0; i < n; i++) {
+        vals[i + 1] = names[i + 1] = files[i];
+        if (!strcmp(now, files[i])) cur = i + 1;
+    }
+    opt_choice_list("TOTK_AMIIBO", UI_MENU_AMIIBO, vals, names, n + 1, UI_MENU_AMIIBO_DESC, cur);
+}
+
 static void tab_controls(float scale) {
     opt_begin("##controls", scale);
     static const UiTextId layout[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO, UI_MENU_PAD_LAYOUT_XBOX,
@@ -911,6 +938,7 @@ static void tab_controls(float scale) {
     opt_toggle("TOTK_RUMBLE_TRIGGERS", UI_MENU_RUMBLE_TRIGGERS, UI_MENU_RUMBLE_TRIGGERS_DESC);
     static const UiTextId adaptive[] = {UI_MENU_OFF, UI_MENU_ADAPTIVE_LIGHT, UI_MENU_ADAPTIVE_STRONG};
     opt_choice("TOTK_ADAPTIVE_TRIGGERS", UI_MENU_ADAPTIVE_TRIGGERS, adaptive, 3, UI_MENU_ADAPTIVE_TRIGGERS_DESC);
+    if (raiders()) row_amiibo();
     opt_toggle("TOTK_SWITCH2", UI_MENU_SWITCH2, UI_MENU_SWITCH2_DESC);   // switch2.c, at the next start
     opt_slider("TOTK_STICK_DEADZONE", UI_MENU_STICK_DEADZONE, 0, 50, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%");
     opt_slider("TOTK_CAMERA_SENS_X", UI_MENU_CAMERA_SENS_X, 10, 300, UI_MENU_CAMERA_SENS_X_DESC, 5, "%.0f %%");
