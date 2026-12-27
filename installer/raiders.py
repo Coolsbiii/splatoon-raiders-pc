@@ -555,11 +555,8 @@ class Lift(Step):
         cmd = [ctx.layout.python, ctx.layout.recomp / 'gen.py', '--exefs', ctx.dest / 'exefs',
                '--out', gen, '--jobs', ctx.options.jobs, '--raiders-mouse']
         run_tool(ctx, self.id, cmd)
-        patches = (gen / 'patches.h').read_text(encoding='utf-8')
-        if '#define RT_RAIDERS_PITCH_MAP ' not in patches:
+        if '#define RT_RAIDERS_PITCH_MAP ' not in (gen / 'patches.h').read_text(encoding='utf-8'):
             ctx.reporter.warning('warn.spr_direct_mouse_unavailable')
-        if 'raiderstick' not in patches:
-            ctx.reporter.warning('warn.spr_frame_limit_unavailable')
         return {'outputs': B.tree_key(gen)}
 
 
