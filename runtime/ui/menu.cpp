@@ -49,7 +49,7 @@ void vk_queue_unlock(void);
 int res_sizes(unsigned out[2], unsigned scene[2]);
 double frame_step_limit_hz(void);
 int frame_step_realtime(void);
-int raiders_tick_active(void);
+int rt_patch_set(const char *name);
 extern const int rt_game_version;
 extern const char rt_game_target[];   // build target: dkb100, dkb458752 or a TotK one
 // fs.h (romfs.c): romfs-patches-xbox was next to romfs-index.bin at start, and was loaded.
@@ -726,7 +726,7 @@ static void row_fps_limit() {
         snprintf(display, sizeof display, menu_text(UI_MENU_FPS_DISPLAY_HZ), hz);
         names[N - 2] = display;
     }
-    if (!rt_game_version && !frame_step_realtime() && !raiders_tick_active()) opt_disable_next(UI_MENU_FPS_NEEDS_REALTIME);   // Bananza follows the game's own timing
+    if (!rt_game_version && !frame_step_realtime()) opt_disable_next(UI_MENU_FPS_NEEDS_REALTIME);   // Bananza follows the game's own timing
     const char *set = cfg_get("TOTK_FPS_LIMIT"), *old = cfg_get("TOTK_FPS60");
     int cur = (!set || !*set) && old && !strcmp(old, "0") ? 0 : -1;
     opt_choice_list("TOTK_FPS_LIMIT", UI_MENU_FPS_LIMIT, vals, names, N,
@@ -848,6 +848,13 @@ static void tab_game(float scale) {
                    rt_game_version ? UI_MENU_REALTIME_DESC : UI_MENU_DKB_REALTIME_DESC);
         opt_toggle("TOTK_CLOTH_REALTIME", UI_MENU_CLOTH_REALTIME, UI_MENU_CLOTH_REALTIME_DESC);
         opt_toggle("TOTK_HIGHFPS_FIX", UI_MENU_HIGHFPS_FIX, UI_MENU_HIGHFPS_FIX_DESC);
+    }
+    if (raiders() && rt_patch_set("raiderstick") >= 0) {   // raiders_tick.c; once and 2..4 are test modes for the file
+        static const char *const vals[] = {"off", "auto"};
+        const char *names[] = {menu_text(UI_MENU_OFF), menu_text(UI_MENU_ON)};
+        const char *v = cfg_value("TOTK_RAIDERS_TICK");
+        int cur = !strcmp(v, "1") ? 1 : !strcmp(v, "0") || !strcasecmp(v, "false") || !strcasecmp(v, "no") ? 0 : -1;
+        opt_choice_list("TOTK_RAIDERS_TICK", UI_MENU_RAIDERS_TICK, vals, names, 2, UI_MENU_RAIDERS_TICK_DESC, cur);
     }
     row_game_lang();
     static const UiTextId mode[] = {UI_MENU_MODE_DOCKED, UI_MENU_MODE_HANDHELD};

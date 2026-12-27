@@ -63,11 +63,12 @@ extracted dump. From the repository root, in PowerShell:
    The build writes the ExeFS hash beside the executable, so it refuses to start with a different dump:
 
    ```powershell
-   .venv\Scripts\python recomp\gen.py --exefs "<dump>\updates\65536\exefs" --out generated\raiders
+   .venv\Scripts\python recomp\gen.py --exefs "<dump>\updates\65536\exefs" --out generated\raiders --raiders-mouse
    .venv\Scripts\python tools\build_game.py --version raiders --exefs "<dump>\updates\65536\exefs" --romfs "<dump>\updates\65536\romfs"
    ```
 
-   The generated C is about 1.1 GB. A later build recompiles only what changed; after a runtime change,
+   `--raiders-mouse` adds the Raiders hooks, the direct mouse camera and the fixed tick (`raiders_tick`); without it the
+   game builds with neither. The generated C is about 1.1 GB. A later build recompiles only what changed; after a runtime change,
    `ninja -f build\raiders\build.ninja` from the repository root relinks. A `game.ico` in `build\raiders` becomes the
    executable's icon.
 
