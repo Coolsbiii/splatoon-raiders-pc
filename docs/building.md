@@ -129,6 +129,7 @@ change passes these, all run with `.venv`:
 | `tests\input_script_test.py --cc <clang>` | the scripted input parser and scheduler (`runtime/input_script.c`) on synthetic clocks: ticks, timed events, holds, mixed scripts, the landing summary | no |
 | `tests\raiders_tick_test.py --cc <clang>` | the Raiders fixed tick (`runtime/raiders_tick.c`) on a synthetic clock: steps per frame, step phases, stalls, the catch-up present wait and the draw-only frame's rules | no |
 | `tests\fg_pace_test.py --cc <clang>` | the pacing arithmetic of the frame generation (`runtime/fg_pace.h`) on a synthetic clock: the interval average, its clamps, the hitch rule, even spacing | no |
+| `tests\fgauto_time_test.py --cxx <clang++>` | the display times of frame generation auto (`runtime/fgauto_time.h`) on a synthetic clock: a picture for each refresh at 60, 120, 144 and 240 Hz, with jitter and clock drift | no |
 | `tests\snap_area_test.py --cc <clang>` | the changed area of a copied render target (`runtime/snap_area.h`): copying only that area keeps the copy equal to the image, for random paints | no |
 | `tests\aoc_romfs_test.py --cc <clang>` | the add-on content reader on synthetic TOTKRFS1 packs: bad and unsorted indexes, EOF reads, handle table, unmount and remount, `ListAddOnContent` paging | no |
 | `tests\shared_map_test.py --cc <clang>` | the address space bookkeeping (`runtime/memory.c`) with `MapSharedMemory`: `QueryMemory` around the range, refused overlaps, 200,000 random thread stacks | no |

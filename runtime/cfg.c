@@ -108,7 +108,7 @@ static const CfgMeta metas[] = {
     {"OUTPUT_RES", "1920x1080", NULL, RESTART}, {"RENDER_SCALE", "game", "game|50|59|67|75|77|100|125|150|200", RESTART},
     {"RAIDERS_RES", "1080p", "1080p|1440p|2160p", RESTART}, {"RAIDERS_WIDE", "off", "off|21:9|32:9|3440x1440|3840x1600|3840x1620|3840x1080", RESTART},   // ov_system.c ov_graphics_scale
     {"UPSCALER", "fsr", "fsr|bilinear|dlss", LIVE}, {"SHARPNESS", "80", "0..100", LIVE}, {"SMAA", "off", "off|low|medium|high", LIVE},
-    {"FRAME_GEN", "off", "off|2x", LIVE},   // vk_framegen.c, experimental
+    {"FRAME_GEN", "off", "off|2x|auto|120|144|240", LIVE},   // 2x: vk_framegen.c; the others: vk_fgauto.cpp
     {"ASPECT", "fit", "fit|stretch", LIVE}, {"FOV", "100", "70..140", LIVE},
     {"ULTRAWIDE", "0", "0|1", RESTART},
     {"HUD_POSITION", "edges", "edges|centered", RESTART},

@@ -48,6 +48,7 @@ void vk_queue_lock(void);
 void vk_queue_unlock(void);
 int res_sizes(unsigned out[2], unsigned scene[2]);
 double frame_step_limit_hz(void);
+int vk_fgauto_shown(void);   // vk_fgauto.h: pictures shown for the last game frame
 int frame_step_realtime(void);
 int rt_patch_set(const char *name);
 extern const int rt_game_version;
@@ -338,7 +339,7 @@ static int vk_up(const MenuTarget *t) {
     ii.Queue = t->queue;
     ii.DescriptorPoolSize = 16;
     ii.MinImageCount = 2;
-    ii.ImageCount = 4;   // vertex buffers rotate per recorded frame: more than vk_present.c's 2 frames in flight
+    ii.ImageCount = 10;   // vertex buffers rotate per recorded frame: more than vk_present.c's 8 frames in flight
     ii.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
     ii.UseDynamicRendering = true;
     g_vk_fmt = t->format;
@@ -735,6 +736,22 @@ static void row_fps_limit() {
                     rt_game_version ? UI_MENU_FPS_LIMIT_DESC : UI_MENU_DKB_FPS_LIMIT_DESC, cur);
 }
 
+// Frame generation (vk_fgauto.cpp). Rates past the screen's own are left out, but for the one set; 2x (vk_framegen.c) is
+// for the file and shows only when it is set there.
+static void row_frame_gen() {
+    static const char *const more[] = {"120", "144", "240", "2x"}, *const shown[] = {"120 FPS", "144 FPS", "240 FPS", "2x"};
+    const char *vals[6] = {"off", "auto"}, *names[6] = {menu_text(UI_MENU_OFF), menu_text(UI_MENU_FRAME_GEN_AUTO)};
+    const char *now = cfg_value("TOTK_FRAME_GEN");
+    int n = 2, cur = !strcmp(now, "auto");
+    for (int i = 0; i < 4; i++) {
+        const bool set = !strcmp(now, more[i]);
+        if (!set && (i == 3 || atoi(more[i]) > gfx_window_refresh_hz() + 1)) continue;
+        if (set) cur = n;
+        vals[n] = more[i], names[n++] = shown[i];
+    }
+    opt_choice_list("TOTK_FRAME_GEN", UI_MENU_FRAME_GEN, vals, names, n, UI_MENU_FRAME_GEN_DESC, cur);
+}
+
 // The menu's name of a TOTK_VK_PRESENT mode (gfx_window_present_mode); NULL for another.
 static const char *present_name(const char *mode) {
     static const struct { const char *mode; UiTextId name; } names[] = {
@@ -826,6 +843,7 @@ static void tab_screen(float scale) {
     static const UiTextId up[] = {UI_MENU_UPSCALER_FSR, UI_MENU_UPSCALER_BILINEAR};
     opt_choice("TOTK_UPSCALER", UI_MENU_UPSCALER, up, 2, UI_MENU_UPSCALER_DESC);
     opt_slider("TOTK_SHARPNESS", UI_MENU_SHARPNESS, 0, 100, UI_MENU_SHARPNESS_DESC, 5, "%.0f %%");
+    row_frame_gen();
     static const UiTextId smaa[] = {UI_MENU_OFF, UI_MENU_SMAA_LOW, UI_MENU_SMAA_MEDIUM, UI_MENU_SMAA_HIGH};
     opt_choice("TOTK_SMAA", UI_MENU_SMAA, smaa, 4, UI_MENU_SMAA_DESC);
     static const UiTextId aspect[] = {UI_MENU_ASPECT_FIT, UI_MENU_ASPECT_STRETCH};
@@ -1331,7 +1349,7 @@ static void perf_tick(uint64_t now, const MenuTarget *t) {
         g_perf_frames = 0;
     } else {
         g_perf_win_ns += d;
-        g_perf_frames++;
+        g_perf_frames += vk_fgauto_shown();   // the pictures frame generation made are shown too
         if (d > g_perf_max_ns) g_perf_max_ns = d;
         if (g_perf_win_ns >= 500000000ull) {
             snprintf(g_perf_text, sizeof g_perf_text, menu_text(UI_PERF_LINE_FPS), g_perf_frames * 1e9 / g_perf_win_ns);
@@ -1466,7 +1484,7 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
         perf_cell(UI_MENU_OV_GAME_GB, perf_gb(s.ram_game_mb));
         ImGui::TableNextColumn();   // the frame row: no label, the rate in its place
         char b[64];
-        snprintf(b, sizeof b, menu_text(UI_MENU_OV_FPS), s.fps);
+        snprintf(b, sizeof b, menu_text(UI_MENU_OV_FPS), s.fps * vk_fgauto_shown());
         ImGui::TextColored(fps_c, "%s", b);
         perf_cell(UI_MENU_OV_FRAME_MS, s.frame_ms_avg);
         perf_cell(UI_MENU_OV_MAX_MS, s.frame_ms_max);

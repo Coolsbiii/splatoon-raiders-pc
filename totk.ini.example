@@ -156,7 +156,11 @@
 # the window (FSR or bilinear) and before the menu is drawn, so the game's HUD is smoothed as well. Changes while the game
 # runs take effect at once.
 # smaa = off
-# Frame generation (experimental, Donkey Kong Bananza only): off (the default) or 2x. At 2x a frame is made between each two of the game's, from their
+# Frame generation (experimental): off (the default), auto, 120, 144, 240 or 2x. auto makes pictures between the game's
+# own until each refresh of the display has one, up to four a game frame, so a game at 60 fps shows 240 on a 240 Hz
+# screen; 120, 144 and 240 show that many at most. It shows the game about one frame later. Best with vk_present =
+# mailbox or immediate. Not made for the game's own HDR picture.
+# 2x is the older mode, for Donkey Kong Bananza only. At 2x a frame is made between each two of the game's, from their
 # motion, and shown first, then the game's own frame half a frame later, so a game at 30 fps is shown at 60. The menu
 # overlay is drawn on every shown frame and is never interpolated. No frame is made after a gap of over 100 ms, when the
 # picture's size changes, for the game's own HDR picture, when the display's refresh is below the doubled rate, or unless

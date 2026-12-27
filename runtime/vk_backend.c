@@ -29,6 +29,7 @@
 #include "nvn_api.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "vk_fgauto.h"
 #include "platform/platform.h"
 
 #define WEAK __attribute__((weak))
@@ -41,7 +42,7 @@ static PresentJob job;
 static int pending, busy, present_thread;
 
 // Sleeps on a high-resolution timer to 1 ms before at, then yields until at: the timer alone wakes up to ~0.5 ms late.
-static void wait_until(uint64_t at) {
+void vk_wait_until(uint64_t at) {
     uint64_t now = kern_now_ns();
     if (at > now + 1500000) plat_wait_ns(at - now - 1000000);
     while (kern_now_ns() < at) plat_yield();
@@ -87,7 +88,10 @@ static void present_main(void *arg) {
         // Frame generation (TOTK_FRAME_GEN, vk_framegen.c): its command buffer is the only reader of the game's texture, so
         // `made` replaces the blit below, and busy goes down as soon as that buffer is submitted
         int made = vk_fg_record(j.image, j.format, j.w, j.h, j.has_crop ? j.crop : NULL);
-        if (!made) {
+        // frame_gen = auto (vk_fgauto.cpp): the same, but its display thread presents every picture
+        if (flight_on && vk_fgauto_wanted()) vk_thumbs_frame(j.frame);
+        int fgauto = !made && vk_fgauto_record(j.image, j.format, j.w, j.h, j.has_crop ? j.crop : NULL, j.at);
+        if (!made && !fgauto) {
             if (flight_on) vk_thumbs_frame(j.frame);
             vk_present_blit(j.image, VK_IMAGE_LAYOUT_GENERAL, j.format, j.w, j.h, j.has_crop ? j.crop : NULL);
         }
@@ -100,10 +104,11 @@ static void present_main(void *arg) {
         plat_cond_broadcast(&pcv);
         plat_mutex_unlock(&pl);
         uint64_t t0 = kern_now_ns();
-        if (made) vk_fg_show(job_pending, flight_on ? j.frame : 0);   // paces and flips itself, and never waits on a new job
-        else if (present_hold()) wait_until(j.at);
+        if (fgauto) vk_fgauto_queue();
+        else if (made) vk_fg_show(job_pending, flight_on ? j.frame : 0);   // paces and flips itself, and never waits on a new job
+        else if (present_hold()) vk_wait_until(j.at);
         uint64_t t1 = kern_now_ns();
-        if (!made) vk_present_flip();
+        if (!made && !fgauto) vk_present_flip();
         // TOTK_TRACE=present: one line per present: the host present's interval, the interval of the game's present
         // calls (when the host present went out before back-edge pacing), the wait and how far past its target it went
         if (rt_trace & RT_TRACE_PRESENT)
