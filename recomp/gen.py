@@ -648,7 +648,7 @@ def main():
     patch_options = ap.add_mutually_exclusive_group()
     patch_options.add_argument('--patches', type=Path, help='code patch table (recomp/patches.py)')
     patch_options.add_argument('--raiders-mouse', action='store_true',
-                               help='enable direct mouse input if the Raiders camera routines match')
+                               help='add the Raiders hooks whose routines match: direct mouse input and the fixed tick')
     ap.add_argument('--reg-locals', type=int, default=regs.LOCALS,
                     help=f'guest registers per function kept in C locals (recomp/regs.py; default {regs.LOCALS}, 0: none)')
     ap.add_argument('--no-callee-saved-trust', action='store_true',
@@ -670,6 +670,14 @@ def main():
             print(f'Raiders direct mouse camera unavailable: {error}', flush=True)
         else:
             print(f'Raiders direct mouse camera: all six sites matched, pitch map at {pitch_map:#x}', flush=True)
+        import raiders_timing   # Raiders fixed-tick hook: set raiderstick, off unless TOTK_RAIDERS_TICK
+        try:
+            timing, proc_frame = raiders_timing.resolve(args.exefs / 'main', mods)
+            table = raiders_timing.merge(table, timing, mods)
+        except patches.PatchError as error:
+            print(f'Raiders fixed tick unavailable: {error}', flush=True)
+        else:
+            print(f'Raiders fixed tick: procFrame at {proc_frame:#x}', flush=True)
     patch_header = patches.header_text(table, GENERATED_MARKER)
     if pitch_map:
         patch_header += f'#define RT_RAIDERS_PITCH_MAP {pitch_map:#x}ull\n'

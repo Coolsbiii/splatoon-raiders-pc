@@ -32,6 +32,12 @@ VkExecFrame vk_exec_frame;
 typedef struct { VkImageView view; } ViewEnt;
 typedef struct { int n; VkImageView v[]; } ViewList;
 static void state_reset(VkExec *ex) { memset(ex,0,sizeof *ex); }
+static uint32_t pe_cause;
+int vk_mem_diff_ran;
+void vk_exec_draw_new_cb(void) { abort(); }
+int nvn_submit_wait_mode(void) { return 0; }
+static void gpuprof_mark(VkExec *ex,uint32_t what) { (void)ex;(void)what; }
+void perf_tl(const char *what,uint64_t a,uint64_t b) { (void)what;(void)a;(void)b; }
 void vk_dump_init(void) {}
 void vk_exec_pass_end(VkExec *ex) { ex->in_pass=0; }
 void vk_exec_barrier(VkExec *ex) { ex->recorded++; }
@@ -66,6 +72,8 @@ void plat_mutex_unlock(PlatMutex *m) { pthread_mutex_unlock(mutex_of(m)); }
 #endif
 int gfx_replay_async(void) { return async_mode; }
 uint64_t nvn_submit_count(void) { return lod_entered; }
+static unsigned released;
+void nvn_submit_release(const uint64_t *h,int n) { (void)h;released+=(unsigned)n; }
 void vk_sync_start(void) {}
 void vk_present_drain(void) {}
 void vk_texture_new_submit(void) {}
@@ -107,7 +115,7 @@ static uint64_t replay_enqueue(ReplayItem *it) {
     if (replay_count==4096) abort();it->value=++reserved;replay[replay_count++]=*it;return it->value;
 }
 @BACKEND@
-static const GfxBackend backend={.submit=vk_be_submit};
+static const GfxBackend backend={.submit=submit_sync,.submit_async=vk_be_submit_async};
 const GfxBackend *gfx_backend(void) { return &backend; }
 void nvnp_nvnQueueSubmitCommands(Cpu *c);
 static Recording empty,nested_record;
@@ -116,11 +124,10 @@ static void submit(const uint64_t *h,int n,uint64_t stamp) {
     int outer=inside_frontend;inside_frontend=1;nvnp_nvnQueueSubmitCommands(&c);inside_frontend=outer;
     CHECK(q.submits==1);
 }
-void nvn_submit_prepare(const uint64_t *h,int n) {
-    (void)h;(void)n;
+void nvn_submit_prepare(const uint64_t *h,uint64_t *out,int n) {
+    memcpy(out,h,(size_t)n*sizeof *out);
     if (nested && !nesting) { nesting=1;uint64_t e=(uintptr_t)&nested_record;submit(&e,1,777);nesting=0; }
 }
-void nvn_submit_prepare_async(const uint64_t *h,uint64_t *out,int n) { memcpy(out,h,(size_t)n*sizeof *out); }
 @FRONTEND@
 static void pump(void) {
     while (replay_head<replay_count) {
@@ -154,6 +161,7 @@ int main(void) {
             early=0; // retain the remaining payloads while later submissions replace the recorder context
             uint64_t e=(uintptr_t)&empty;
             for(int i=0;i<1026;i++) { submit(&e,1,5000+(uint64_t)i);if(mode)pump(); }
+            CHECK(released==2+1026);released=0; // every submitted recording is dropped once, sync or replayed
             finish_callbacks();check_reports(out,4,stamp,begin);early=!mode;
         }
     }

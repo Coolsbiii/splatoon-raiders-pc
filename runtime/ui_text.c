@@ -90,6 +90,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                   "renders 2560 x 1080 to 3840 x 1620 (21:9) or 3072 x 864 to 3840 x 1080 (32:9) and "
                                   "the window or screen scales it; larger sizes cost more GPU time. The HUD keeps its "
                                   "proportions in a centred 16:9 area. Replaces Resolution while on. Restart to apply.",
+    [UI_MENU_RAIDERS_TICK] = "Game speed below 60 FPS (experimental)",
+    [UI_MENU_RAIDERS_TICK_DESC] = "On: when the frame rate drops below 60, the game runs several logic steps per frame, "
+                                 "so it keeps its normal speed instead of slowing down. It costs more CPU time, and "
+                                 "sound crackle or flicker on loading screens can occur. Off: the original timing. "
+                                 "Restart to apply.",
     [UI_MENU_UPSCALER] = "Scaling to the window",
     [UI_MENU_UPSCALER_DESC] = "How the picture is scaled when the window is larger than the game resolution. FSR keeps "
                               "edges and detail sharper than bilinear.",
@@ -441,6 +446,11 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
                                   "экран масштабирует картинку; большие размеры дольше рисуются. Интерфейс сохраняет "
                                   "пропорции в центральной области 16:9. Пока включено, заменяет «Разрешение». "
                                   "Применяется после перезапуска.",
+    [UI_MENU_RAIDERS_TICK] = "Скорость игры ниже 60 FPS (эксперимент)",
+    [UI_MENU_RAIDERS_TICK_DESC] = "Вкл.: если частота кадров падает ниже 60, игра делает несколько шагов логики за кадр и "
+                                 "сохраняет обычную скорость, а не замедляется. Нагружает процессор сильнее; возможны "
+                                 "треск звука и мерцание на экранах загрузки. Выкл.: исходный ход игры. "
+                                 "Применится после перезапуска.",
     [UI_MENU_UPSCALER] = "Масштабирование под окно",
     [UI_MENU_UPSCALER_DESC] = "Как картинка растягивается, когда окно больше разрешения игры. FSR сохраняет края и "
                               "детали чётче билинейного.",
@@ -787,6 +797,10 @@ static const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_RAIDERS_WIDE_DESC] = "21:9 또는 32:9 화면에 맞게 화면과 카메라 시야를 넓힙니다. 게임은 2560 x 1080~3840 x 1620(21:9) 또는 3072 x "
                                   "864~3840 x 1080(32:9)로 렌더링하고 창이나 화면이 이를 확대/축소합니다. 큰 크기일수록 GPU 부담이 커집니다. HUD는 가운데 "
                                   "16:9 영역에서 비율을 유지합니다. 켜져 있는 동안 해상도 설정을 대신합니다. 재시작해야 적용됩니다.",
+    [UI_MENU_RAIDERS_TICK] = "60 FPS 미만에서 게임 속도 유지 (실험적)",
+    [UI_MENU_RAIDERS_TICK_DESC] = "켜기: 프레임 레이트가 60 아래로 떨어지면 한 프레임에 게임 로직을 여러 번 실행해 느려지지 않고 "
+                                 "원래 속도를 유지합니다. CPU를 더 사용하며 소리가 튀거나 로딩 화면이 깜박일 수 있습니다. "
+                                 "끄기: 원래 방식. 다시 시작하면 적용됩니다.",
     [UI_MENU_UPSCALER] = "창 크기에 맞춘 확대",
     [UI_MENU_UPSCALER_DESC] = "창이 게임 해상도보다 클 때 화면을 확대하는 방식입니다. FSR은 바이리니어보다 가장자리와 "
                               "디테일을 더 선명하게 유지합니다.",

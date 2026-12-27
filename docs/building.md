@@ -63,11 +63,12 @@ extracted dump. From the repository root, in PowerShell:
    The build writes the ExeFS hash beside the executable, so it refuses to start with a different dump:
 
    ```powershell
-   .venv\Scripts\python recomp\gen.py --exefs "<dump>\updates\65536\exefs" --out generated\raiders
+   .venv\Scripts\python recomp\gen.py --exefs "<dump>\updates\65536\exefs" --out generated\raiders --raiders-mouse
    .venv\Scripts\python tools\build_game.py --version raiders --exefs "<dump>\updates\65536\exefs" --romfs "<dump>\updates\65536\romfs"
    ```
 
-   The generated C is about 1.1 GB. A later build recompiles only what changed; after a runtime change,
+   `--raiders-mouse` adds the Raiders hooks, the direct mouse camera and the fixed tick (`raiders_tick`); without it the
+   game builds with neither. The generated C is about 1.1 GB. A later build recompiles only what changed; after a runtime change,
    `ninja -f build\raiders\build.ninja` from the repository root relinks. A `game.ico` in `build\raiders` becomes the
    executable's icon.
 
@@ -126,6 +127,7 @@ change passes these, all run with `.venv`:
 | `tests\vk_ub_batch_test.py --cc <clang>` | the batching of deferred uniform updates (`runtime/vk_ub_batch.h` and its flush in `vk_exec_draw.c`) against the one-copy-per-update path on synthetic pools | no |
 | `tests\codec_abi_test.py`, `tests\jcms_abi_test.py`, `tests\system_services_test.py`, `tests\nvn_version_test.py` | the `nn::codec` VP9 ABI, the Jcms peripheral stubs, the system service host bindings and the NVN minor version per target | no |
 | `tests\input_script_test.py --cc <clang>` | the scripted input parser and scheduler (`runtime/input_script.c`) on synthetic clocks: ticks, timed events, holds, mixed scripts, the landing summary | no |
+| `tests\raiders_tick_test.py --cc <clang>` | the Raiders fixed tick (`runtime/raiders_tick.c`) on a synthetic clock: steps per frame, step phases, stalls, the catch-up present wait and the draw-only frame's rules | no |
 | `tests\fg_pace_test.py --cc <clang>` | the pacing arithmetic of the frame generation (`runtime/fg_pace.h`) on a synthetic clock: the interval average, its clamps, the hitch rule, even spacing | no |
 | `tests\snap_area_test.py --cc <clang>` | the changed area of a copied render target (`runtime/snap_area.h`): copying only that area keeps the copy equal to the image, for random paints | no |
 | `tests\aoc_romfs_test.py --cc <clang>` | the add-on content reader on synthetic TOTKRFS1 packs: bad and unsorted indexes, EOF reads, handle table, unmount and remount, `ListAddOnContent` paging | no |

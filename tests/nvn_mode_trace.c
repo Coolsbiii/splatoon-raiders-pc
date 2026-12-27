@@ -92,7 +92,17 @@ uint32_t plat_thread_id(void) {
     }
     return GetCurrentThreadId();
 }
-uint64_t gfx_replayed_submits(void) {return 0;}
+void raiders_wide_scissor(uint64_t lr, uint64_t x19, uint64_t x20, int *x, int *w) {
+    (void)lr; (void)x19; (void)x20; (void)x; (void)w;
+}
+// The Raiders fixed tick is off here: a dead handle stays fatal.
+int raiders_tick_dead_handle(int *log) { (void)log; return 0; }
+void raiders_tick_fatal_note(void) {}
+void rt_guest_dump(Cpu *c) { (void)c; abort(); }
+void rt_fatal_guest(Cpu *c, const char *fmt, ...) { (void)c; (void)fmt; abort(); }
+const char *rt_guest_name(uint64_t pc, char *buf, int size) { (void)pc; (void)buf; (void)size; abort(); }
+int hdr_trace_hit(const Cpu *c, const char *name) { (void)c; (void)name; return 0; }
+void hdr_trace_dump(const char *name, const void *p) { (void)name; (void)p; abort(); }
 const GfxBackend *gfx_backend(void) {abort();}
 uint64_t rt_call(Cpu *c,uint64_t fn,int n,...) {(void)c;(void)fn;(void)n;abort();}
 static uint64_t call(void(*fn)(Cpu*),uint64_t a,uint64_t b,uint64_t d,uint64_t e) {
@@ -190,14 +200,16 @@ int main(int argc,char **argv) {
             mode(cb,i+3,0);mode(cb,i+7,1);
             handles[i]=call(nvnp_nvnCommandBufferEndRecording,(uintptr_t)cb,0,0,0);
             CHECK(nvn_handle_bytes(handles[i])==16);
-            const op_hdr *h=nvn_op_first(handles[i]);CHECK(h->op==OP_BEGIN&&nvn_op_next(h)->op==OP_END);
+            uint64_t record=nvn_record_acquire(handles[i]);
+            const op_hdr *h=nvn_op_first(record);CHECK(h->op==OP_BEGIN&&nvn_op_next(h)->op==OP_END);
+            nvn_submit_release(&record,1);
         }
-        nvn_submit_prepare(handles,2);uint64_t prepared=0;nvn_submit_prepare_async(handles+1,&prepared,1);
-        // A still-queued recording with unknown deferred classification takes
-        // the existing snapshot-clone path; tracing must retain that behavior.
-        CHECK(prepared!=handles[1]&&prepared&&
-              !memcmp((const void*)(uintptr_t)prepared,(const void*)(uintptr_t)handles[1],16));
-        nvn_submit_prepare(NULL,0);CHECK(nvn_submit_count()==3);
+        uint64_t both[2]={0},prepared=0;
+        nvn_submit_prepare(handles,both,2);nvn_submit_prepare(handles+1,&prepared,1);
+        // A recording without deferred data is immutable: a second submission pins the same copy.
+        CHECK(prepared&&prepared!=handles[1]&&prepared==both[1]&&both[0]!=both[1]);
+        nvn_submit_release(both,2);nvn_submit_release(&prepared,1);
+        nvn_submit_prepare(NULL,NULL,0);CHECK(nvn_submit_count()==3);
         for(unsigned i=0;i<4;i++)threads[i]=CreateThread(NULL,0,worker,(void*)(uintptr_t)i,0,NULL);
         for(unsigned i=0;i<4;i++)join(threads[i]);
         for(unsigned i=0;i<2;i++) {
