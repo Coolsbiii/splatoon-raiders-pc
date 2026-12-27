@@ -736,16 +736,18 @@ static void row_fps_limit() {
                     rt_game_version ? UI_MENU_FPS_LIMIT_DESC : UI_MENU_DKB_FPS_LIMIT_DESC, cur);
 }
 
-// Frame generation (vk_fgauto.cpp). Rates past the screen's own are left out, but for the one set; 2x (vk_framegen.c) is
-// for the file and shows only when it is set there.
+// The frame rate shown, through frame generation (vk_fgauto.cpp): off is the game's own 60 in Raiders, and what is above
+// it is made, never drawn by the game. Rates past the screen's own are left out, but for the one set; 2x
+// (vk_framegen.c) is for the file and shows only when it is set there.
 static void row_frame_gen() {
-    static const char *const more[] = {"120", "144", "240", "2x"}, *const shown[] = {"120 FPS", "144 FPS", "240 FPS", "2x"};
-    const char *vals[6] = {"off", "auto"}, *names[6] = {menu_text(UI_MENU_OFF), menu_text(UI_MENU_FRAME_GEN_AUTO)};
+    static const char *const more[] = {"120", "144", "240", "auto", "2x"};
+    const char *const shown[] = {"120 FPS", "144 FPS", "240 FPS", menu_text(UI_MENU_FRAME_GEN_AUTO), "2x"};
+    const char *vals[6] = {"off"}, *names[6] = {raiders() ? "60 FPS" : menu_text(UI_MENU_OFF)};
     const char *now = cfg_value("TOTK_FRAME_GEN");
-    int n = 2, cur = !strcmp(now, "auto");
-    for (int i = 0; i < 4; i++) {
+    int n = 1, cur = 0;
+    for (int i = 0; i < 5; i++) {
         const bool set = !strcmp(now, more[i]);
-        if (!set && (i == 3 || atoi(more[i]) > gfx_window_refresh_hz() + 1)) continue;
+        if (!set && (i == 4 || atoi(more[i]) > gfx_window_refresh_hz() + 1)) continue;
         if (set) cur = n;
         vals[n] = more[i], names[n++] = shown[i];
     }
@@ -843,7 +845,6 @@ static void tab_screen(float scale) {
     static const UiTextId up[] = {UI_MENU_UPSCALER_FSR, UI_MENU_UPSCALER_BILINEAR};
     opt_choice("TOTK_UPSCALER", UI_MENU_UPSCALER, up, 2, UI_MENU_UPSCALER_DESC);
     opt_slider("TOTK_SHARPNESS", UI_MENU_SHARPNESS, 0, 100, UI_MENU_SHARPNESS_DESC, 5, "%.0f %%");
-    row_frame_gen();
     static const UiTextId smaa[] = {UI_MENU_OFF, UI_MENU_SMAA_LOW, UI_MENU_SMAA_MEDIUM, UI_MENU_SMAA_HIGH};
     opt_choice("TOTK_SMAA", UI_MENU_SMAA, smaa, 4, UI_MENU_SMAA_DESC);
     static const UiTextId aspect[] = {UI_MENU_ASPECT_FIT, UI_MENU_ASPECT_STRETCH};
@@ -862,6 +863,7 @@ static void tab_screen(float scale) {
 
 static void tab_game(float scale) {
     opt_begin("##game", scale);
+    row_frame_gen();
     if (!raiders()) {   // the frame limit and the clock follow Bananza's timing patch
         row_fps_limit();
         opt_toggle("TOTK_REALTIME", UI_MENU_REALTIME,

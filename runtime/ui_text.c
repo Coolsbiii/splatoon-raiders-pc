@@ -108,11 +108,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FOV_DESC] = "How much of the world the camera shows, in percent of the game's own. Game version 1.4.3 only.",
     [UI_MENU_SHARPNESS] = "FSR sharpness",
     [UI_MENU_SHARPNESS_DESC] = "Sharpening after FSR scaling; 0 turns it off.",
-    [UI_MENU_FRAME_GEN] = "Frame generation (experimental)",
-    [UI_MENU_FRAME_GEN_DESC] = "Makes pictures between the game's own, up to your screen's refresh rate: a game at 60 shows "
-                               "240 on a 240 Hz screen. The motion looks smoother; the controls answer about one frame "
-                               "later, and fast edges can shimmer a little. Automatic follows the screen; 120, 144 or 240 "
-                               "shows that many at most.",
+    [UI_MENU_FRAME_GEN] = "Frame rate (frame generation)",
+    [UI_MENU_FRAME_GEN_DESC] = "The game itself runs at 60. Above that, pictures are made between its own, up to your screen's "
+                               "refresh rate: the motion looks smoother, but the controls answer about one frame later and fast "
+                               "edges can shimmer a little. Experimental.",
     [UI_MENU_FRAME_GEN_AUTO] = "Automatic",
     [UI_MENU_SMAA] = "Anti-aliasing (SMAA)",
     [UI_MENU_SMAA_DESC] = "Smooths jagged edges on the final picture, after it is scaled to the window and before this "
@@ -471,11 +470,10 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_FOV_DESC] = "Сколько мира показывает камера, в процентах от игрового. Только для версии игры 1.4.3.",
     [UI_MENU_SHARPNESS] = "Резкость FSR",
     [UI_MENU_SHARPNESS_DESC] = "Повышение резкости после масштабирования FSR; 0 выключает его.",
-    [UI_MENU_FRAME_GEN] = "Генерация кадров (экспериментально)",
-    [UI_MENU_FRAME_GEN_DESC] = "Создаёт кадры между кадрами игры, вплоть до частоты обновления экрана: игра на 60 кадрах "
-                               "показывает 240 на экране 240 Гц. Движение плавнее; управление отвечает примерно на кадр "
-                               "позже, а быстрые края могут слегка мерцать. «Автоматически» следует за экраном; 120, 144 "
-                               "или 240 — не больше этого числа.",
+    [UI_MENU_FRAME_GEN] = "Частота кадров (генерация кадров)",
+    [UI_MENU_FRAME_GEN_DESC] = "Сама игра работает на 60 кадрах. Выше этого кадры создаются между кадрами игры, вплоть до частоты "
+                               "обновления экрана: движение плавнее, но управление отвечает примерно на кадр позже, а быстрые края "
+                               "могут слегка мерцать. Экспериментально.",
     [UI_MENU_FRAME_GEN_AUTO] = "Автоматически",
     [UI_MENU_SMAA] = "Сглаживание (SMAA)",
     [UI_MENU_SMAA_DESC] = "Сглаживает лесенки на готовой картинке после масштабирования под окно и до отрисовки этого "
@@ -829,11 +827,10 @@ static const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_FOV_DESC] = "카메라가 보여 주는 세계의 범위로, 게임 기본값에 대한 백분율입니다. 게임 버전 1.4.3 전용입니다.",
     [UI_MENU_SHARPNESS] = "FSR 선명도",
     [UI_MENU_SHARPNESS_DESC] = "FSR 확대 후의 선명화입니다. 0이면 꺼집니다.",
-    [UI_MENU_FRAME_GEN] = "프레임 생성 (실험적)",
-    [UI_MENU_FRAME_GEN_DESC] = "게임 프레임 사이에 새 프레임을 만들어 화면 주사율까지 표시합니다. 60fps 게임이 240Hz 화면에서 "
-                               "240으로 표시됩니다. 움직임이 더 부드러워지지만 조작 반응이 약 한 프레임 늦어지고, 빠르게 "
-                               "움직이는 가장자리가 조금 어른거릴 수 있습니다. 자동은 화면을 따르고, 120, 144, 240은 최대 "
-                               "표시 수입니다.",
+    [UI_MENU_FRAME_GEN] = "프레임 속도 (프레임 생성)",
+    [UI_MENU_FRAME_GEN_DESC] = "게임 자체는 60fps로 실행됩니다. 그 이상은 게임 프레임 사이에 새 프레임을 만들어 화면 주사율까지 "
+                               "표시합니다. 움직임이 더 부드러워지지만 조작 반응이 약 한 프레임 늦어지고, 빠르게 움직이는 가장자리가 "
+                               "조금 어른거릴 수 있습니다. 실험적 기능입니다.",
     [UI_MENU_FRAME_GEN_AUTO] = "자동",
     [UI_MENU_SMAA] = "안티앨리어싱 (SMAA)",
     [UI_MENU_SMAA_DESC] = "창 크기에 맞춰 확대한 뒤, 이 메뉴를 그리기 전에 최종 화면의 계단 현상을 줄입니다. "
