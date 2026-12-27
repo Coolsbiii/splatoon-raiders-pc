@@ -534,7 +534,9 @@ NVN_API(nvnCommandBufferSetViewport) {
 static void set_scissor(cmd_t *o, int x, int y, int w, int h) { *REC(o, OP_SCISSOR, p_scissor) = (p_scissor){x, y, w, h}; }
 // void nvnCommandBufferSetScissor(NVNcommandBuffer *cmd, int x, int y, int w, int h)
 NVN_API(nvnCommandBufferSetScissor) {
-    set_scissor(cmd_of(c), (int)arg_x(c, 1), (int)arg_x(c, 2), (int)arg_x(c, 3), (int)arg_x(c, 4));
+    int x = (int)arg_x(c, 1), w = (int)arg_x(c, 3);
+    raiders_wide_scissor(c->x[30], c->x[19], c->x[20], &x, &w);   // resolution.c: ultrawide, a layout's scissor pane
+    set_scissor(cmd_of(c), x, (int)arg_x(c, 2), w, (int)arg_x(c, 4));
 }
 // void nvnCommandBufferSetScissors(NVNcommandBuffer *cmd, int first, int n, const int *xywh): the replay keeps one
 // scissor (index 0); other indices matter only to shaders that select a viewport index, so differing ones are reported

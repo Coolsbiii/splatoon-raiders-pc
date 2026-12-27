@@ -477,10 +477,16 @@ unknown:
 // whose picture the menu shows in a 16:9 area, so widening it squeezed the character (issue #15). The game's own
 // cameras measured 40 to 90 degrees (fovy at +0xa0, radians); RAIDERS_NARROW_FOVY is 10 degrees.
 // The cost: FN_ENTER calls the host at every guest function entry while the hook is on.
+// The HUD's scissor panes (scr1 in 23 layouts: the coin counters' digits, lists that scroll) are cut in the framebuffer,
+// not by the projection. main+36a9ddc and the restore at main+36a9eac scale the pane from the layout's 1920 units to the
+// framebuffer's whole width, where the HUD's own projection keeps 16:9 in the middle: the rectangle landed beside the
+// digits and none were seen. raiders_wide_scissor moves it onto them.
 #define RAIDERS_RES_TABLE 0x7004162c24ull   // {w, h} uint32 pairs, class 1 at index 5
 #define RAIDERS_PROJ_MATRIX 0x70031f1940ull
 #define RAIDERS_NARROW_FOVY 0.1745f         // 10 degrees in radians
 #define RAIDERS_RES_UPDATE 0x70034eb2c0ull   // the resolution update; x0 the resolution object
+#define RAIDERS_SCISSOR_PANE 0x70036a9ddcull   // SetScissor returns here; x19 the sead::FrameBuffer drawn into
+#define RAIDERS_SCISSOR_BACK 0x70036a9eacull   // the pane is done, back to the scissor before it; x20 the FrameBuffer
 #define RAIDERS_CLASS_W 3072u               // widest output class 1 asks for at its own factor (0.8 * 3840)
 
 static struct { unsigned w, h; float aspect; int on; } RW;
@@ -552,6 +558,21 @@ void raiders_wide_scale(uint64_t obj) {
                    "%ux%u)", mode, x, y, RAIDERS_CLASS_W, RW.h);
         }
     }
+}
+
+void raiders_wide_scissor(uint64_t lr, uint64_t x19, uint64_t x20, int *x, int *w) {
+    if (!RW.on || (lr != RAIDERS_SCISSOR_PANE && lr != RAIDERS_SCISSOR_BACK)) return;
+    // sead::FrameBuffer: the virtual size at +8 (w, h), the physical area at +0x10 (left, top, right, bottom)
+    float v[6];
+    memcpy(v, (const void *)(uintptr_t)((lr == RAIDERS_SCISSOR_PANE ? x19 : x20) + 8), sizeof v);
+    float pw = v[4] - v[2], ph = v[5] - v[3];
+    if (!(v[0] > 0 && v[1] > 0 && pw > 0 && ph > 0)) return;
+    float k = (v[0] / v[1]) / (pw / ph);   // the HUD's share of the width; 1 for a layout drawn into a 16:9 texture
+    if (k > 0.99f) return;
+    // The whole width is no pane but the scissor around everything: the HUD's fades and backdrops reach past 16:9.
+    if (*x <= (int)v[2] && *x + *w >= (int)v[4]) return;
+    float mid = (v[2] + v[4]) / 2, x0 = floorf(mid + ((float)*x - mid) * k), x1 = ceilf(mid + ((float)(*x + *w) - mid) * k);
+    *x = (int)x0, *w = (int)(x1 - x0);
 }
 
 void raiders_wide_projection(uint64_t proj) {

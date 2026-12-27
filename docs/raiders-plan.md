@@ -230,6 +230,10 @@ Each one cost a session; they are listed so the next one does not repeat the sea
   sets class 1's 0.8 to 1.0 in both modes, so the game asks for 3840x2160 and the table caps it. 3840 is the limit:
   the window textures are 3840x2160 whatever the class. Checked at 3840x1600 (window crop 3840x1600, 3D scene
   2560x1067) on an RTX 3050.
+  The HUD's scissor panes (`scr1`, in 23 layouts) are scaled to the whole width by the game, not to the 16:9 middle, so
+  the coin counters showed no digits. `raiders_wide_scissor` corrects the rectangle at the two `SetScissor` calls that
+  come from such a pane (`main+36a9ddc`, `main+36a9eac`). Checked at 2560x1080 in the camp against 16:9. Open: the fire of
+  a full special gauge, reported as missing or misplaced in ultrawide, was not reproduced.
 
 ### Lifter gaps found and closed
 
