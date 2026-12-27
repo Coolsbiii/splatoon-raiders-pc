@@ -56,8 +56,10 @@ int romfs_xbox_prompts_ready(void);
 int romfs_xbox_prompts_active(void);
 int romfs_pc_prompts_ready(void);
 int romfs_pc_prompts_active(void);
-void romfs_pc_prompts_follow(void);
-int romfs_pc_prompts_redraw_state(void);
+int romfs_ps_prompts_ready(void);
+int romfs_ps_prompts_active(void);
+void romfs_prompts_follow(void);
+int romfs_prompts_redraw_state(void);
 extern const char rt_port_version[];
 extern const char rt_game_display[];
 }
@@ -863,20 +865,22 @@ static void tab_sound(float scale) {
 }
 
 // The note under the layout. Xbox prompts (the Nintendo layout with the A/B and X/Y prompts swapped, romfs.c
-// overlay_init) and PC prompts (the keyboard and mouse) change the buttons at once but the prompts only at the next
-// start: "files missing" without romfs-patches-xbox or romfs-patches-pc, "prompts change after restart" while the
-// prompts in use differ from the choice or the PC prompts are drawn again for changed bindings (romfs.c
-// romfs_pc_prompts_follow; "being made in the background" while that runs), "could not draw" when that failed. Automatic or PC prompts with a gamepad connected: "in
-// use: Xbox". NULL otherwise.
+// overlay_init), PC prompts (the keyboard and mouse) and PlayStation prompts change the buttons at once but the prompts
+// only at the next start: "files missing" without the choice's romfs-patches-xbox, -pc or -ps, "prompts change after
+// restart" while the prompts in use differ from the choice or were drawn again for changed bindings (romfs.c
+// romfs_prompts_follow; "being made in the background" while that runs), "could not draw" when that failed. Automatic or
+// PC prompts with a gamepad connected: "in use: Xbox". NULL otherwise.
 static const char *pad_layout_note(void) {
     const char *value = cfg_value("TOTK_PAD_LAYOUT");
-    bool xbox = !strcasecmp(value, "xbox_prompts"), pc = !strcasecmp(value, "pc_prompts");
-    if ((xbox && !romfs_xbox_prompts_ready()) || (pc && !romfs_pc_prompts_ready()))
+    bool xbox = !strcasecmp(value, "xbox_prompts"), pc = !strcasecmp(value, "pc_prompts"),
+         ps = !strcasecmp(value, "ps_prompts");
+    if ((xbox && !romfs_xbox_prompts_ready()) || (pc && !romfs_pc_prompts_ready()) || (ps && !romfs_ps_prompts_ready()))
         return menu_text(UI_MENU_PAD_LAYOUT_PROMPTS_MISSING);
-    int redraw = pc ? romfs_pc_prompts_redraw_state() : 0;
+    int redraw = romfs_prompts_redraw_state();
     if (redraw < 0) return menu_text(UI_MENU_PAD_LAYOUT_PROMPTS_REDRAW_FAILED);
     if (redraw == 1) return menu_text(UI_MENU_PAD_LAYOUT_PROMPTS_PREPARING);   // as TotK Recomp's prompts note
-    if (xbox != (romfs_xbox_prompts_active() != 0) || pc != (romfs_pc_prompts_active() != 0) || redraw > 0)
+    if (xbox != (romfs_xbox_prompts_active() != 0) || pc != (romfs_pc_prompts_active() != 0) ||
+        ps != (romfs_ps_prompts_active() != 0) || redraw > 0)
         return menu_text(UI_MENU_PAD_LAYOUT_PROMPTS_RESTART);
     int got = input_pad_layout();
     if (got < 0 || (strcmp(value, "auto") && !pc)) return nullptr;
@@ -889,8 +893,9 @@ static const char *pad_layout_note(void) {
 static void tab_controls(float scale) {
     opt_begin("##controls", scale);
     static const UiTextId layout[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO, UI_MENU_PAD_LAYOUT_XBOX,
-                                      UI_MENU_PAD_LAYOUT_XBOX_PROMPTS, UI_MENU_PAD_LAYOUT_PC_PROMPTS};
-    opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 5, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
+                                      UI_MENU_PAD_LAYOUT_XBOX_PROMPTS, UI_MENU_PAD_LAYOUT_PC_PROMPTS,
+                                      UI_MENU_PAD_LAYOUT_PS_PROMPTS};
+    opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 6, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
     opt_toggle("TOTK_MOTION", UI_MENU_MOTION, UI_MENU_MOTION_DESC);
     opt_slider("TOTK_RUMBLE_STRENGTH", UI_MENU_RUMBLE_STRENGTH, 0, 300, UI_MENU_RUMBLE_STRENGTH_DESC, 10, "%.0f %%");
     opt_slider("TOTK_RUMBLE_CURVE", UI_MENU_RUMBLE_CURVE, 0.2f, 1.5f, UI_MENU_RUMBLE_CURVE_DESC, 0.05f, "%.2f");
@@ -1507,11 +1512,11 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (g_test.next_set < g_test.n_sets && frame >= g_test.sets[g_test.next_set].frame) test_apply_sets(frame);
     if (g_perf_save.exchange(0)) cfg_save();
     perf_tick(plat_now_ns(), t);
-    // The PC prompts follow the key bindings: looked at once at the first frame and after each settings change.
+    // The PC and PlayStation prompts follow the bindings: looked at once at the first frame and after each settings change.
     static unsigned binds_ver = ~0u;
     if (cfg_version() != binds_ver) {
         binds_ver = cfg_version();
-        romfs_pc_prompts_follow();
+        romfs_prompts_follow();
     }
     bool open = g_open.load(std::memory_order_relaxed);
     if (!open) {

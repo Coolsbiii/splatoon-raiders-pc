@@ -310,6 +310,16 @@ int probe_cfg(void) {
           "pad layout: Xbox prompts keep the Nintendo positions (only the prompts change, romfs.c overlay_init)");
     CHECK(input_pad_layout_pick("pc_prompts", 1) == PAD_LAYOUT_NINTENDO && input_pad_layout_pick("PC_Prompts", 0) == PAD_LAYOUT_XBOX,
           "pad layout: PC prompts pick the pad layout as automatic does (only the prompts change, romfs.c overlay_init)");
+    CHECK(input_pad_layout_pick("ps_prompts", 1) == PAD_LAYOUT_XBOX && input_pad_layout_pick("PS_Prompts", 0) == PAD_LAYOUT_XBOX,
+          "pad layout: PlayStation prompts play cross as A on every pad, as tools/raiders_pc_prompts.py PS_BINDS draws them");
+    // The line the Controls tab writes for cross and circle swapped, which that tool's ps_binds reads back
+    char swapped[2][64];
+    InputMap psmap = input_map;
+    input_map_set_pad(&psmap, B_A, input_pad_layout_pick("ps_prompts", 0), PAD_EAST);
+    input_map_line(&psmap, B_A, swapped[0], sizeof swapped[0]);
+    input_map_line(&psmap, B_B, swapped[1], sizeof swapped[1]);
+    CHECK(!strcmp(swapped[0], "key:default, pad:east") && !strcmp(swapped[1], "key:default, pad:south"),
+          "pad layout: with PlayStation prompts, circle set on A gives cross to B");
     uint8_t pd[PAD_COUNT] = {0};
     pd[PAD_SOUTH] = pd[PAD_NORTH] = 1;
     CHECK(input_map_pad_buttons(pd, PAD_LAYOUT_NINTENDO) == (1ull << B_B | 1ull << B_X) &&

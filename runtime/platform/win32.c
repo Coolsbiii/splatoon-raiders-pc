@@ -1520,7 +1520,7 @@ struct PlatChild {
 
 PlatChild *plat_child_start(const char *exe, const char *arg, uint32_t *err) {
     // arg is one argument, a path with spaces included (the PC prompt redraw passes a script's path, romfs.c
-    // romfs_pc_prompts_follow), so it goes in quotes. In the C runtime's parsing, backslashes are literal except before
+    // romfs_prompts_follow), so it goes in quotes. In the C runtime's parsing, backslashes are literal except before
     // a quote, so trailing ones are doubled to keep the closing quote; a path holds no quote of its own.
     wchar_t we[WPATH], wa[WPATH] = L"", cmd[3 * WPATH + 8];
     if (err) *err = 0;

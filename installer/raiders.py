@@ -47,11 +47,12 @@ NUP_PART = '.setup-nup'   # the .nup is extracted here, inside the install folde
 XBOX_DIR = 'romfs-patches-xbox'   # the Xbox button prompts (Prepare.xbox_prompts)
 XBOX_TOOL = 'raiders_xbox_prompts.py'
 PC_DIR = 'romfs-patches-pc'       # the keyboard and mouse button prompts (Prepare.pc_prompts)
-# The game draws them again after a binding changed (runtime/romfs.c romfs_pc_prompts_follow) with the command in
+# The game draws them again after a binding changed (runtime/romfs.c romfs_prompts_follow) with the command in
 # PC_REDRAW, into these folders and files.
 PC_REDRAW = 'pc-prompts-redraw.txt'
-PC_REDRAW_DIRS = tuple(PC_DIR + s for s in ('-next', '-next.tmp', '-next.old', '-old'))
-PC_REDRAW_FILES = (PC_REDRAW, PC_DIR + '-binds.txt', PC_DIR + '.lock')
+PS_DIR = 'romfs-patches-ps'       # the PlayStation button prompts (Prepare.pc_prompts)
+PC_REDRAW_DIRS = tuple(d + s for d in (PC_DIR, PS_DIR) for s in ('-next', '-next.tmp', '-next.old', '-old'))
+PC_REDRAW_FILES = (PC_REDRAW, *(d + s for d in (PC_DIR, PS_DIR) for s in ('-binds.txt', '.lock')))
 PC_TOOL = 'raiders_pc_prompts.py'
 PC_ICONS = 'button_icons.py'      # TotK Recomp's icon drawings, which PC_TOOL imports
 # Work space beyond the RomFS: about 1.3 GB of generated C, 0.4 GB of objects, the 300 MB executable, the shader and
@@ -214,7 +215,8 @@ def plain_destination(dest, dlls=()):
     files = (STATE, STATE + '.tmp', DEST_OWNER, '.dkb-setup.lock', 'dkb.ini', 'dkb.ini.tmp', 'totk.ini',
              'totk.ini.tmp', 'romfs-index.bin', 'seed-nvn2.bin', EXE_NAME, 'totk_xlate' + B.EXE, 'totk_xlate.id',
              *PC_REDRAW_FILES, *(p.name for p in dlls))
-    for name in ('exefs', 'romfs', NUP_PART, XBOX_DIR, PC_DIR, *PC_REDRAW_DIRS, *files, *(name + '.setup-part' for name in files)):
+    for name in ('exefs', 'romfs', NUP_PART, XBOX_DIR, PC_DIR, PS_DIR, *PC_REDRAW_DIRS, *files,
+                 *(name + '.setup-part' for name in files)):
         B.plain_tree(dest / name)
 
 
@@ -668,14 +670,18 @@ class Prepare(Step):
         self.prompts(ctx, XBOX_DIR, XBOX_TOOL, 'xbox', [])
 
     def pc_prompts(self, ctx):
-        """romfs-patches-pc: the prompts drawn as the keyboard keys and mouse buttons of dkb.ini's bindings, for
-        pad_layout = pc_prompts (tools/raiders_pc_prompts.py). A binding changed later is drawn by the game itself
+        """romfs-patches-pc and romfs-patches-ps: the prompts drawn as the keyboard keys and mouse buttons, and as the
+        PlayStation buttons, of dkb.ini's bindings, for pad_layout = pc_prompts and ps_prompts
+        (tools/raiders_pc_prompts.py). A binding changed later is drawn by the game itself
         with the command PC_REDRAW names: the AppImage (its AppRun runs the tool for --draw-pc-prompts, as the mount
         goes away), else this Python and the tool. A redraw the game left for its next start is older than this one."""
         for name in PC_REDRAW_DIRS:
             shutil.rmtree(ctx.dest / name, ignore_errors=True)
         ini_file = ctx.dest / 'dkb.ini'
-        if self.prompts(ctx, PC_DIR, PC_TOOL, 'pc', ['--binds', ini_file] if ini_file.is_file() else []):
+        binds = ['--binds', ini_file] if ini_file.is_file() else []
+        drawn = [self.prompts(ctx, folder, PC_TOOL, style, ['--style', style, *binds])
+                 for folder, style in ((PC_DIR, 'pc'), (PS_DIR, 'ps'))]
+        if any(drawn):
             appimage = os.environ.get('APPIMAGE')
             command = ([appimage, '--draw-pc-prompts'] if appimage else
                        [Path(ctx.layout.python).resolve(), (ctx.layout.tools / PC_TOOL).resolve()])

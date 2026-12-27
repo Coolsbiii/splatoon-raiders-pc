@@ -126,6 +126,7 @@ change passes these, all run with `.venv`:
 | `tests\fg_pace_test.py --cc <clang>` | the pacing arithmetic of the frame generation (`runtime/fg_pace.h`) on a synthetic clock: the interval average, its clamps, the hitch rule, even spacing | no |
 | `tests\aoc_romfs_test.py --cc <clang>` | the add-on content reader on synthetic TOTKRFS1 packs: bad and unsorted indexes, EOF reads, handle table, unmount and remount, `ListAddOnContent` paging | no |
 | `tests\lowend_bench_test.py` | `tools\lowend_bench.py` `parse_log` on a synthetic perf log (the tool itself runs `dkb.exe` pinned to N cores and prints a before/after table) | no |
+| `tests\ps_prompts_test.py` | with `.venv-py314`: the controller button the PlayStation prompts draw for each Switch button, from the `bind_` lines (`tools\raiders_pc_prompts.py` `ps_binds`) | no |
 | `tests\jumptables_check.py` | `recomp/jumptables.py` against a Unicorn oracle; must report 0 disagreements, on 1.4.3 too | yes |
 
 Runtime probes, each a mode of the executable (`spr-recomp.exe`) (the list is at the top of `runtime/main.c`): `--probe-kernel`,

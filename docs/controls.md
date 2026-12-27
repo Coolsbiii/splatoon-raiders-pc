@@ -33,8 +33,9 @@ Input comes from the first SDL3 gamepad, the keyboard and the mouse, merged into
 - `auto` (default): `nintendo` for a pad whose east button SDL reports labelled A (Switch Pro Controller, Nintendo-layout pads), `xbox` for the others.
 - `xbox_prompts`: the buttons as `nintendo`, and the game's prompts name the Xbox labels (see Xbox button prompts below).
 - `pc_prompts`: the buttons as `auto`, and the game's prompts show the keyboard keys and mouse buttons (see PC button prompts below).
+- `ps_prompts`: the buttons as `xbox` (cross is A), and the game's prompts show the PlayStation buttons (see PlayStation button prompts below).
 
-The log names the layout in effect (`input: gamepad layout ...`); the menu shows it under *Automatic*. With `nintendo`, `xbox` and `auto` the game's button prompts stay Switch letters; `xbox_prompts` and `pc_prompts` change them.
+The log names the layout in effect (`input: gamepad layout ...`); the menu shows it under *Automatic*. With `nintendo`, `xbox` and `auto` the game's button prompts stay Switch letters; `xbox_prompts`, `pc_prompts` and `ps_prompts` change them.
 
 | Switch | Gamepad (by position, Nintendo layout) | Keyboard and mouse | Action in TotK |
 |---|---|---|---|
@@ -90,7 +91,22 @@ The game loads `romfs-patches-pc` in place of `romfs-patches`, as it does for th
 - prompts in text use the pictogram font `font/SpPictogram.bffnt` of each `Font/Font*.Nin_Ounce_NVN2.bfarc.zs`: U+E301 to U+E312 (A B X Y, Plus, Minus, L R ZL ZR, the two sticks, the d-pad and its four directions; U+E300 is empty). Its sheets are stored bottom row first, each picture upside down. Each glyph keeps its widths, and the icon fills the box of the game's own picture.
 - the menus' key guides use the textures `KeyGuide_00` to `_07`, `_15`, `_16` and `CrossKey_00` of the layout archives, in ASTC 4x4, 5x4 or 6x6. The tool encodes them itself (one partition, 4 x 4 weights), so the setup needs no ASTC encoder.
 
-Prompts drawn from other pictures (the sticks' tutorial images, the blank L/R/ZL/ZR caps that carry a text pane, Home and Capture) keep the Switch icons. The setup passes the install's `dkb.ini` as `--binds`, so the prompts show the first key of each `bind_` line. After a binding changes (the Controls tab, or `dkb.ini` before a start), the game draws them again in the background, at low priority, with the command the setup wrote to `pc-prompts-redraw.txt` (`runtime/romfs.c`, `romfs_pc_prompts_follow`): about 15 seconds and 450 MB of memory, as the largest layout archive is decompressed whole. They change at the next start, like the Xbox ones; the menu says so under the layout. Nothing runs with another layout. Without the folder the menu says the files are missing. In a source build, `.venv-py314\Scripts\python tools\raiders_pc_prompts.py --romfs <romfs> --out <install>\romfs-patches-pc` writes it.
+Prompts drawn from other pictures (the sticks' tutorial images, the blank L/R/ZL/ZR caps that carry a text pane, Home and Capture) keep the Switch icons. The setup passes the install's `dkb.ini` as `--binds`, so the prompts show the first key of each `bind_` line. After a binding changes (the Controls tab, or `dkb.ini` before a start), the game draws them again in the background, at low priority, with the command the setup wrote to `pc-prompts-redraw.txt` (`runtime/romfs.c`, `romfs_prompts_follow`): about 15 seconds and 450 MB of memory, as the largest layout archive is decompressed whole. They change at the next start, like the Xbox ones; the menu says so under the layout. Nothing runs with another layout. Without the folder the menu says the files are missing. In a source build, `.venv-py314\Scripts\python tools\raiders_pc_prompts.py --romfs <romfs> --out <install>\romfs-patches-pc` writes it.
+
+## PlayStation button prompts
+
+`pad_layout = ps_prompts` (*PlayStation prompts (cross is A)* on the Controls tab) shows the PlayStation button that presses each Switch button. The buttons work as with `xbox` on every controller, so with the default bindings:
+
+| Switch | Prompt |
+|---|---|
+| A, B, X, Y | cross, circle, square, triangle |
+| L, R, ZL, ZR | L1, R1, L2, R2 |
+| Plus, Minus | Options (three bars), Create (three rays) |
+| Sticks, d-pad | the game's own pictures |
+
+The prompts follow the first controller button of each `bind_` line: with cross and circle swapped on the Controls tab (or `bind_A = key:default, pad:east` and `bind_B = key:default, pad:south`), A shows circle and B cross. Stick clicks show L3 and R3, a DualSense Edge's back buttons LB and RB and its function buttons LFN and RFN. A button without a controller button keeps the Switch picture.
+
+It works as the PC prompts do: the same tool redraws the same pictures (`tools/raiders_pc_prompts.py --style ps`) into `romfs-patches-ps`, the setup runs it, and after a binding changes the game draws them again in the background for the next start. The same pictures keep the Switch icons, among them the blank L/R/ZL/ZR caps that carry a text pane. The symbols are drawn by the tool (`ps_icon`); the labels are cut from the game's own button font.
 
 ## Window keys
 

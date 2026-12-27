@@ -81,7 +81,8 @@ int input_map_bind(const char *button, const char *list);
 void input_map_configure(void);
 
 // The layout for a TOTK_PAD_LAYOUT value: "nintendo" or "xbox" (any case); "xbox_prompts" is the Nintendo layout with
-// the A/B and X/Y prompts swapped (runtime/romfs.c overlay_init), so the buttons map as "nintendo". Anything else
+// the A/B and X/Y prompts swapped (runtime/romfs.c overlay_init), so the buttons map as "nintendo"; "ps_prompts" is the
+// Xbox layout (cross is A), whatever the pad, as the prompts are drawn for it before a pad is known. Anything else
 // ("auto", "pc_prompts", whose prompts show the keyboard and mouse, NULL) picks Nintendo when the pad's east button is
 // labelled A (a Switch Pro Controller, a GuliKit) and Xbox otherwise.
 int input_pad_layout_pick(const char *setting, int east_labelled_a);
