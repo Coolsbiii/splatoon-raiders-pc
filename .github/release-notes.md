@@ -1,4 +1,4 @@
-## v0.3.1: full 3D crash fix, PC button prompts, Switch 2 controllers over Bluetooth and HD rumble
+## v0.4.0: normal game speed below 60 fps, AMD fixes, PlayStation prompts and ultrawide fixes
 
 # **Don't forget to follow me on X for news about the next releases: https://x.com/Lyriiiie**
 
@@ -7,17 +7,27 @@
 
 SPR Recomp: a static recompilation of *Splatoon Raiders* (Switch 2) to a native Windows and Linux executable with a Vulkan renderer. It is an experimental fork of DKB Recomp (itself built on TotK Recomp).
 
-## New in 0.3.1
+## Thank you, VitrelArc
 
-Each entry says whether it is **tested** or **experimental**. Experimental means that the code is in, but the maintainer has no hardware or setup to confirm it: please report whether it works for you.
+**A big part of this release comes from [VitrelArc](https://github.com/VitrelArc) and their fork, [SPR-Recomp-Vitrel](https://github.com/VitrelArc/SPR-Recomp-Vitrel).** They found and fixed the crashes, the AMD problems and the game speed listed below, tried their fork on AMD, NVIDIA and the Steam Deck, and offered the work back to this project. Their fork has more features than were taken here, so have a look at it. Thank you!
 
-- **No more crash early in the fourth mission with 3D resolution: Full** (issues #70, #71, #73; pull request #76 by fpatrick) - **tested** by its author on Linux at 4K. The game's render-target memory ran out with the 3D at full size; it is now 2.5 times larger with *Full* only. If you still crash with the default 3D resolution, please say so in your issue.
-- **PC button prompts** (pull request #74 by fpatrick) - *Button layout: PC prompts* (F1 menu, Controls) shows the keyboard keys and mouse buttons you bound instead of the controller's buttons. **The keyboard defaults change**: B is Space, X is Left Shift, Y is F and ZR (shoot) is the left mouse button. Keys you bound yourself stay as they are.
-- **Switch 2 Pro Controller and Joy-Con 2 over Bluetooth** (issue #45) - **experimental**. *Switch 2 controllers (Bluetooth)* in F1 > Controls, then restart; hold the controller's Sync button with the game open to pair it. Buttons, sticks, gyro and the game's HD rumble. Do not pair it in Windows' Bluetooth settings.
-- **HD rumble with RenHDrum** (pull request #69 by byronlai99) - **experimental**: HD haptics for the Switch Pro Controller and the DualSense (USB and Bluetooth), keeping the DualSense adaptive trigger of 0.3.0.
-- **No more crash when the game looks for an online account** (issue #75) - the game now stays offline instead of crashing.
+Thank you also to [haoccy0u](https://github.com/haoccy0u) for the faster ink of pull request #81, and to clawd, OctoRuler_ and MoltenSkull46 for their reports on Discord.
 
-**Not fixed yet:** the game runs in slow motion below 60 fps (issue #68), the gyro still drifts slowly sideways while held (issue #72; the recentre button brings it back), the green picture on RX 580 cards (issue #65), AMD crashes (issues #28, #56, #64) and the flickering foliage on Intel Arc (issue #37).
+## New in 0.4.0
+
+Each entry says whether it is **tested** or **experimental**. Experimental means that the code is in, but the maintainer has no hardware or setup to confirm it, or has not played it for long: please report whether it works for you.
+
+- **Normal game speed below 60 fps** (issues #68 and #79), by VitrelArc - **experimental**, off by default. *Game speed below 60 FPS* (F1 menu, Game, after restart) lets the game run several steps for one picture, so it no longer goes into slow motion. It costs processor time, needs update 65536, and below 15 fps the game still slows down. The fork reported flickering in loading screens and crackling sound in long sessions.
+- **No more crash when the game reads the touch screen** (issue #82), by VitrelArc.
+- **No more crash in the F1 menu when a key follows the controller's X button**, by VitrelArc.
+- **AMD: no more white streaks on the sea, and faster fog in raids**, by VitrelArc - **experimental** here: no AMD card has been tried by the maintainer.
+- **Faster raids**: the ink, the mission's ink map and the counters cost less, by VitrelArc and haoccy0u (pull request #81).
+- **PlayStation button prompts** - *Button layout: PlayStation prompts* (F1 menu, Controls) shows cross, circle, square, triangle, L1, R1, L2, R2, Options and Create, and follows the buttons you bound, from the next start. Cross plays A; swap the two in the same tab if you prefer circle. The sticks, the directional pad and a few fixed pictures keep the Switch's icons. **Experimental**: not tried with a real DualSense yet.
+- **Ultrawide: the coin counters show their digits again** - **tested** at 21:9.
+- **The gyro's drift is learnt with less exact sensors too** (issue #72) - **experimental**. Leave the controller still on a table for a second. Slow aiming is not touched.
+- **The setup shows the game version it found**, by VitrelArc.
+
+**Not fixed yet:** the gyro still drifts slowly sideways while held (issue #72; the recentre button brings it back), the special gauge's fire in ultrawide, the green picture on RX 580 cards (issue #65), the black blocks on an RX 6650 XT (issue #77), AMD crashes (issues #28, #56, #64 and #80) and the flickering foliage on Intel Arc (issue #37).
 
 ## If a problem stays or a new one shows: what to send
 
@@ -60,7 +70,7 @@ Close the window or the terminal between two tries so a setting does not stay on
 
 Never attach game files, keys, your dump or anything from the setup's build folder: the log, screenshots and the `dump` folder are all that is needed.
 
-Everything from 0.3.0 (3D at full resolution, the mods folder), 0.2.7 (the AMD vertex fix, the Linux memory fix) and 0.2.6 (the GPU picked in the F1 menu kept by name, the gyro bias removed while the controller rests, the `romfs` folder found next to the game, HDR only when Windows has it on) is in this release too.
+Everything from 0.3.1 (the mission 4 crash fix, the PC button prompts, Switch 2 controllers over Bluetooth, HD rumble), 0.3.0 (3D at full resolution, the mods folder), 0.2.7 (the AMD vertex fix, the Linux memory fix) and 0.2.6 (the GPU picked in the F1 menu kept by name, the gyro bias removed while the controller rests, the `romfs` folder found next to the game, HDR only when Windows has it on) is in this release too.
 
 ## Downloads
 
