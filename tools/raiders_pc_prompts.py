@@ -1,13 +1,14 @@
-"""Build romfs-patches-pc for Splatoon Raiders: the button prompts drawn as the keyboard keys and mouse buttons that press
-each Switch button.
+"""Build romfs-patches-pc or romfs-patches-ps for Splatoon Raiders: the button prompts drawn as the keyboard keys and
+mouse buttons, or as the PlayStation controller buttons, that press each Switch button.
 
-prompts = pc (runtime/input_map.c input_prompts_pick) shows the key or mouse button the keyboard bindings put on each
-Switch button. runtime/romfs.c overlay_init loads this folder in place of romfs-patches; the game reads these files
-once at boot, so the prompts change at the next start.
+pad_layout = pc_prompts shows the key or mouse button the keyboard bindings put on each Switch button, ps_prompts the
+PlayStation button (--style ps). runtime/romfs.c overlay_init loads the style's folder in place of romfs-patches; the
+game reads these files once at boot, so the prompts change at the next start.
 
 The icons are those of TotK Recomp's PC prompts (tools/button_icons.py, pc_icons: a key is a rounded square with its
 label cut out in the game's own text font, a mouse button is a mouse with that button filled), coloured as SPR
-draws its buttons: a light cap with dark letters and a darker lip under it. Nothing of the game is in the repository.
+draws its buttons: a light cap with dark letters and a darker lip under it. The PlayStation icons are drawn here
+(ps_icon) in the same style. Nothing of the game is in the repository.
 
 SPR draws its prompts from two sets of pictures, and both are redrawn:
 - The pictogram font font/SpPictogram.bffnt of every Font/Font*.Nin_Ounce_NVN2.bfarc.zs, for prompts inside text.
@@ -18,16 +19,18 @@ SPR draws its prompts from two sets of pictures, and both are redrawn:
 - The key guide textures of the layout archives (KEY_TEXTURES: KeyGuide_00 to _07, _15 and _16, CrossKey_00), in
   ASTC 4x4, 5x4 or 6x6 (sRGB), each copy redrawn in place: same format, size and tiling (astc_encode).
 Prompts the game draws from other pictures (the sticks' tutorial images, the blank L/R/ZL/ZR caps under a text pane,
-Home and Capture) keep the Switch icons. Names, glyph indices and formats are checked before anything is written:
-another game version stops the tool. Decompressed files keep their sizes.
+Home and Capture) keep the Switch icons. The PlayStation style also keeps the game's sticks and d-pad, which look the
+same on that controller, and the picture of a button no controller button presses. Names, glyph indices and formats are
+checked before anything is written: another game version stops the tool. Decompressed files keep their sizes.
 
 Input: the loose RomFS folder the game runs from (--romfs), optionally the install's dkb.ini (--binds: the first key
-of each bind_ line, as tools/button_icons.py pc_binds reads it, over the keyboard defaults of runtime/input_map.c).
+of each bind_ line, as tools/button_icons.py pc_binds reads it, over the keyboard defaults of runtime/input_map.c; the
+PlayStation style takes the first controller button, ps_binds).
 Output: <out>/<path> for each rewritten archive, <out>/manifest.tsv as runtime/romfs.c overlay_load reads it, and
 <out>/binds.txt: the bindings drawn (binds_text). Run with .venv-py314 (compression.zstd) and fontTools.
 
-Without arguments it draws for the game (runtime/romfs.c romfs_pc_prompts_follow, which starts it after a binding
-changed and writes the install folder and the RomFS folder on its stdin, a line each): see follow.
+Without arguments it draws for the game (runtime/romfs.c romfs_prompts_follow, which starts it after a binding
+changed and writes the install folder, the RomFS folder and the style on its stdin, a line each): see follow.
 """
 import argparse
 import compression.zstd as zstd
@@ -86,6 +89,7 @@ ASTC_FORMATS = {0x2d06: (4, 4), 0x2e06: (5, 4), 0x3106: (6, 6)}
 # The colours of SPR's button caps (sampled from the A button's picture): cap, letters, the lip under the cap.
 FACE, INK, LIP = (235, 235, 224), (79, 90, 84), (182, 182, 170)
 SUPERSAMPLE = 4
+STYLES = ('pc', 'ps')   # each draws the folder romfs-patches-<style>
 
 
 # ---- drawing --------------------------------------------------------------------------------------------------------
@@ -198,6 +202,122 @@ def pictures(text_archive, binds):
     return cells, textures
 
 
+# ---- PlayStation buttons ---------------------------------------------------------------------------------------------
+# pad_layout = ps_prompts always plays the xbox layout (runtime/input_map.c input_pad_layout_pick), so what a button
+# shows depends on the bind_ lines alone and not on the controller connected while the prompts are drawn.
+# runtime/input_map.c XBOX_PADS: Switch button -> the controller button that presses it, by input_map.c pad_names.
+PS_BINDS = {'A': 'south', 'B': 'east', 'X': 'west', 'Y': 'north', 'LCLICK': 'lstick', 'RCLICK': 'rstick', 'L': 'l',
+            'R': 'r', 'ZL': 'zl', 'ZR': 'zr', 'PLUS': 'start', 'MINUS': 'back', 'LEFT': 'dpad_left', 'UP': 'dpad_up',
+            'RIGHT': 'dpad_right', 'DOWN': 'dpad_down'}
+# The controller buttons that carry a label; the others get a drawing (ps_icon). The paddles are a DualSense Edge's back
+# buttons, then its function buttons.
+PS_LABELS = {'l': 'L1', 'r': 'R1', 'zl': 'L2', 'zr': 'R2', 'lstick': 'L3', 'rstick': 'R3', 'lpaddle1': 'LB',
+             'rpaddle1': 'RB', 'lpaddle2': 'LFN', 'rpaddle2': 'RFN'}
+PS_PADS = set(PS_BINDS.values()) | set(PS_LABELS)
+# runtime/input_map.c key_names: a line whose entries are all invalid keeps the defaults, so a key has to be a real one.
+KEYS = {*'abcdefghijklmnopqrstuvwxyz0123456789', *(f'num{i}' for i in range(10)),
+        *'space tab lshift lctrl up down left right mouse_l mouse_r mouse_m mouse_x1 mouse_x2 enter backspace rshift '
+         'rctrl lalt capslock insert delete home end pageup pagedown f2 f3 f4 f5 f6 f7 f9 f12 num_add num_sub num_mul '
+         'num_div num_decimal minus equals lbracket rbracket semicolon apostrophe comma period slash backslash '
+         'grave'.split()}
+
+
+def ps_binds(ini_text=None):
+    """Switch button -> the controller button (input_map.c pad_names) that presses it, None for one no controller button
+    presses: PS_BINDS with the bind_ lines of an ini text over it, read as runtime/input_map.c input_map_bind does. A
+    line replaces the button's defaults: one with keys only leaves it without a controller button."""
+    binds = dict(PS_BINDS)
+    for line in binds_text(ini_text).splitlines():
+        name, _, value = line.partition('=')
+        button = name.removeprefix('BIND_')
+        if button not in binds:
+            continue
+        pads, valid, default = [], False, False
+        for entry in value.split(','):
+            kind, _, what = (part.strip(' \t\r').lower() for part in entry.partition(':'))
+            if kind == 'pad' and what in PS_PADS:
+                pads.append(what)
+            elif kind == 'pad' and what == 'default':
+                default = True
+            elif not (kind == 'key' and (what in KEYS or what == 'default')) and entry.strip(' \t\r').lower() != 'none':
+                continue
+            valid = True
+        if valid:   # the defaults come before the listed ones
+            binds[button] = PS_BINDS[button] if default else pads[0] if pads else None
+    return binds
+
+
+def stroke(pen, a, b, width):
+    """A straight bar from a to b, a hole in a counter-clockwise shape."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    k = width / 2 / (dx * dx + dy * dy) ** 0.5
+    nx, ny = -dy * k, dx * k
+    icons.polygon(pen, [(a[0] + nx, a[1] + ny), (b[0] + nx, b[1] + ny), (b[0] - nx, b[1] - ny), (a[0] - nx, a[1] - ny)])
+
+
+def ps_icon(glyphs, pad, box):
+    """draw(pen) of the controller button pad (input_map.c pad_names) for box: a round cap with the symbol or label cut
+    out, a wide cap for L1 R1 and L2 R2 (the triggers with a rounder top), or the d-pad with the direction's arrow."""
+    if pad.startswith('dpad_'):
+        return icons.dpad_key(pad[5:])[1]
+    r = 280.0
+
+    def cap(pen):
+        if pad in ('l', 'r', 'zl', 'zr'):
+            half = min(1.6, max(1.35, (box[2] - box[0]) / (box[3] - box[1]))) * r   # also legible in a round button's box
+            icons.rounded(pen, -half, -r, half, r, *((90, 280) if pad[0] == 'z' else (130, 130)))
+        else:
+            icons.circle(pen, 0, 0, r)
+
+    def draw(pen):
+        cap(pen)
+        hole = icons.ReverseContourPen(pen)
+        if pad in PS_LABELS:
+            wide = pad in ('l', 'r', 'zl', 'zr')
+            glyphs.hole(pen, PS_LABELS[pad], 0, 0, 290 if wide else 230, 560 if wide else 400)
+        elif pad == 'south':
+            a, w = 145.0, 42.0   # half size, half the width of a bar measured along the axes
+            icons.polygon(hole, [(-a, -a + w), (-a + w, -a), (0, -w), (a - w, -a), (a, -a + w), (w, 0), (a, a - w),
+                                 (a - w, a), (0, w), (-a + w, a), (-a, a - w), (-w, 0)])
+        elif pad == 'east':
+            icons.circle(hole, 0, 0, 165)
+            icons.circle(pen, 0, 0, 105)
+        elif pad == 'west':
+            for p, s in ((hole, 145), (pen, 88)):
+                icons.polygon(p, [(-s, -s), (s, -s), (s, s), (-s, s)])
+        elif pad == 'north':
+            for p, s in ((hole, 192), (pen, 192 - 56 * 2)):   # circumradius; the sides are 56 wide
+                icons.polygon(p, [(-s * 0.866, -s / 2 - 15), (s * 0.866, -s / 2 - 15), (0, s - 15)])
+        elif pad == 'start':   # Options: three bars
+            for y in (-90, 0, 90):
+                stroke(pen, (-135, y), (135, y), 48)
+        elif pad == 'back':    # Create: three rays
+            stroke(pen, (0, -50), (0, 150), 42)
+            stroke(pen, (-65, -70), (-155, 65), 42)
+            stroke(pen, (65, -70), (155, 65), 42)
+        else:
+            raise ValueError(f'no PlayStation drawing for {pad!r}')
+    return draw
+
+
+def ps_pictures(text_archive, binds):
+    """pictures() for the PlayStation buttons of binds (ps_binds). Pictures left out stay the game's own: the sticks, the
+    d-pad, a direction of it on its own button, and a button without a controller button."""
+    members = rx.sarc_members(text_archive)
+    glyphs = icons.text_glyphs([text_archive[slice(*members[name])] for name in TEXT_FONTS])
+
+    def button(totk):
+        name = BUTTONS.get(totk)
+        pad = binds.get(name)
+        return None if pad and pad.startswith('dpad_') and pad == PS_BINDS[name] else pad
+
+    cells = {code: picture(ps_icon(glyphs, button(totk), CELL_BOXES[totk]), 201, 201, CELL_BOXES[totk])
+             for code, (_, totk) in GLYPHS.items() if button(totk)}
+    textures = {name: picture(ps_icon(glyphs, button(totk), box), w, h, box)
+                for name, (totk, w, h, box) in KEY_TEXTURES.items() if button(totk)}
+    return cells, textures
+
+
 # ---- ASTC -----------------------------------------------------------------------------------------------------------
 # A small LDR encoder, enough for flat icons: every block is one partition with RGBA endpoints at 8 bits (colour
 # endpoint mode 12) and a 4 x 4 grid of 2-bit weights, which fits every block size here (17 + 64 + 32 bits of 128); a
@@ -293,7 +413,7 @@ def astc_encode(rgba, w, h, block, tiling, size):
 # ---- the files ------------------------------------------------------------------------------------------------------
 
 def redraw_font(archive, cells):
-    """The decompressed font archive with every GLYPHS picture redrawn (cells: pictures()). The CMAP and the CWDH
+    """The decompressed font archive with the GLYPHS pictures of cells redrawn (pictures()). The CMAP and the CWDH
     widths stay. Changed in place."""
     data = archive
     lo, hi = rx.sarc_members(data)[FONT]
@@ -329,6 +449,8 @@ def redraw_font(archive, cells):
     for code, (index, totk) in GLYPHS.items():
         sheet, cell = divmod(index, cols * rows)
         x0, y0 = cell % cols * stride, cell // cols * stride                # counted from the bottom of the sheet
+        if code not in cells:
+            continue
         rgba = cells[code]
         base = pixels + sheet * layer
         for dy in range(stride):
@@ -347,8 +469,8 @@ ENCODED = {}   # (name, format, tiling, size) -> the encoded image, for redraw_k
 
 
 def redraw_key_textures(archive, art):
-    """The decompressed layout archive with every KEY_TEXTURES picture redrawn (art: pictures()); returns (archive,
-    the texture names redrawn). Changed in place."""
+    """The decompressed layout archive with the KEY_TEXTURES pictures of art redrawn (pictures()); returns (archive, the
+    KEY_TEXTURES names it has). Changed in place."""
     data, changed = archive, []
     for member, (lo, hi) in rx.sarc_members(data).items():
         if not member.endswith('.bntx'):
@@ -366,13 +488,15 @@ def redraw_key_textures(archive, art):
             tw, th_, depth, layers, tiling = struct.unpack_from('<5I', data, info + 0x24)
             assert fmt in ASTC_FORMATS and (tw, th_, depth, layers, mips) == (w, h, 1, 1, 1), \
                 f'{member}: {full}: format {fmt:#x}, {tw}x{th_}x{depth}, {layers} layers, {mips} mips'
+            changed.append(full)
+            if name not in art:
+                continue
             size = struct.unpack_from('<I', data, info + 0x50)[0]
             start = lo + struct.unpack_from('<Q', data, lo + struct.unpack_from('<Q', data, info + 0x70)[0])[0]
             key = (name, fmt, tiling, size)
             if key not in ENCODED:   # the same picture sits in many archives
                 ENCODED[key] = astc_encode(art[name], w, h, ASTC_FORMATS[fmt], tiling, size)
             data[start:start + size] = ENCODED[key]
-            changed.append(full)
     return data, changed
 
 
@@ -419,13 +543,16 @@ def read(path):
     return digest.hexdigest(), data
 
 
-def draw(romfs, out, ini_text, level=12):
-    """Writes the prompts folder out for the bind_ lines of ini_text (None: the defaults); returns the summary."""
+def draw(romfs, out, ini_text, level=12, style='pc'):
+    """Writes the prompts folder out for the bind_ lines of ini_text (None: the defaults); returns the summary. style:
+    pc (keyboard and mouse) or ps (PlayStation)."""
 
     ENCODED.clear()   # drawn for other bindings
     _, text = read(romfs / 'Font/Font.Nin_Ounce_NVN2.bfarc.zs')
-    binds = icons.pc_binds(ini_text)
-    cells, textures_art = pictures(text, binds)
+    if style == 'ps':
+        cells, textures_art = ps_pictures(text, ps_binds(ini_text))
+    else:
+        cells, textures_art = pictures(text, icons.pc_binds(ini_text))
 
     # Each archive is written as soon as it is redrawn, so only one is in memory: the game may be running meanwhile.
     lines = []
@@ -473,7 +600,7 @@ def draw(romfs, out, ini_text, level=12):
     (out / 'binds.txt').write_text(binds_text(ini_text), encoding='utf-8', newline='\n')
     (out / 'manifest.tsv').write_text('# path\tsize\tsha256\toriginal_sha256 (tools/raiders_pc_prompts.py)\n'
                                       + ''.join(line + '\n' for line in lines), encoding='utf-8', newline='\n')
-    return dict(status='pass', fonts=fonts, glyphs=len(GLYPHS), layouts=len(textures),
+    return dict(status='pass', style=style, fonts=fonts, glyphs=len(GLYPHS), layouts=len(textures),
                 textures=sum(len(v) for v in textures.values()))
 
 
@@ -494,24 +621,24 @@ def try_lock(path):
     return f
 
 
-def follow(install, romfs):
-    """Draws the prompts for the game after a binding changed, for its next start. The game writes the bindings in use
-    to romfs-patches-pc-binds.txt (binds_text lines); this draws them into romfs-patches-pc-next.tmp, which becomes
-    romfs-patches-pc-next, and draws again when the file changed meanwhile. runtime/romfs.c overlay_init moves
-    romfs-patches-pc-next in place of romfs-patches-pc at the next start. One at a time: a second one ends at once
-    ("busy"), and the first reads the file again before it ends. At low priority, as the game is running."""
+def follow(install, romfs, style):
+    """Draws the prompts for the game after a binding changed, for its next start. The game writes the bindings in use to
+    romfs-patches-<style>-binds.txt (binds_text lines); this draws them into romfs-patches-<style>-next.tmp, which
+    becomes romfs-patches-<style>-next, and draws again when the file changed meanwhile. runtime/romfs.c overlay_init
+    moves romfs-patches-<style>-next in place of romfs-patches-<style> at the next start. One at a time: a second one
+    ends at once ("busy"), and the first reads the file again before it ends. At low priority, as the game is running."""
     if hasattr(os, 'nice'):
         os.nice(10)
-    lock = try_lock(install / 'romfs-patches-pc.lock')
+    lock = try_lock(install / f'romfs-patches-{style}.lock')
     if lock is None:
         return dict(status='busy')
-    wanted, tmp = install / 'romfs-patches-pc-binds.txt', install / 'romfs-patches-pc-next.tmp'
-    nxt, old = install / 'romfs-patches-pc-next', install / 'romfs-patches-pc-next.old'
+    wanted, tmp = install / f'romfs-patches-{style}-binds.txt', install / f'romfs-patches-{style}-next.tmp'
+    nxt, old = install / f'romfs-patches-{style}-next', install / f'romfs-patches-{style}-next.old'
     while True:
         text = wanted.read_text(encoding='utf-8') if wanted.is_file() else ''
         shutil.rmtree(tmp, ignore_errors=True)
-        result = draw(romfs, tmp, text, level=3)   # quicker, and the size does not matter
-        # The game takes romfs-patches-pc-next whole or not at all: the old one is renamed away before the new one
+        result = draw(romfs, tmp, text, level=3, style=style)   # quicker, and the size does not matter
+        # The game takes romfs-patches-<style>-next whole or not at all: the old one is renamed away before the new one
         # takes its name, so no start sees a folder half deleted.
         shutil.rmtree(old, ignore_errors=True)
         if nxt.exists():
@@ -523,10 +650,12 @@ def follow(install, romfs):
 
 
 def main():
-    if len(sys.argv) == 1:   # started by the game: the install and RomFS folders on stdin
+    if len(sys.argv) == 1:   # started by the game: the install and RomFS folders and the style on stdin
         install = Path(sys.stdin.readline().strip())
         romfs = sys.stdin.readline().strip()
-        result = follow(install, install / romfs if romfs else install / 'romfs')
+        style = sys.stdin.readline().strip() or 'pc'
+        assert style in STYLES, f'style {style!r}'
+        result = follow(install, install / romfs if romfs else install / 'romfs', style)
         try:
             print(json.dumps(result), flush=True)
         except OSError:   # the game ended meanwhile
@@ -534,12 +663,13 @@ def main():
         return
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--romfs', type=Path, required=True, help='the loose RomFS folder the game runs from')
-    ap.add_argument('--out', type=Path, required=True, help='the romfs-patches-pc folder to write')
+    ap.add_argument('--out', type=Path, required=True, help='the romfs-patches-<style> folder to write')
+    ap.add_argument('--style', choices=STYLES, default='pc', help='pc: keyboard and mouse, ps: PlayStation controller')
     ap.add_argument('--binds', type=Path, help="the install's dkb.ini: its bind_ lines choose the keys drawn")
     ap.add_argument('--level', type=int, default=12, help='zstd level of the rewritten archives (default 12)')
     args = ap.parse_args()
     ini_text = args.binds.read_text(encoding='utf-8', errors='replace') if args.binds else None
-    print(json.dumps(draw(args.romfs, args.out, ini_text, args.level)))
+    print(json.dumps(draw(args.romfs, args.out, ini_text, args.level, args.style)))
 
 
 if __name__ == '__main__':

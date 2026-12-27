@@ -42,10 +42,14 @@ int romfs_xbox_prompts_ready(void);                        // romfs-patches-xbox
 int romfs_xbox_prompts_active(void);                       // and was loaded (pad_layout = xbox_prompts at start)
 int romfs_pc_prompts_ready(void);                          // romfs-patches-pc was there at start
 int romfs_pc_prompts_active(void);                         // and was loaded (pad_layout = pc_prompts at start)
-// PC prompts that follow the key bindings: after a settings change (the menu calls it), with pad_layout = pc_prompts,
-// starts drawing them again in the background when the bindings differ from those drawn. Any thread.
-void romfs_pc_prompts_follow(void);
-int romfs_pc_prompts_redraw_state(void);                   // 0 none, 1 drawing, 2 drawn for the next start, -1 failed
+int romfs_ps_prompts_ready(void);                          // romfs-patches-ps was there at start
+int romfs_ps_prompts_active(void);                         // and was loaded (pad_layout = ps_prompts at start)
+// PC and PlayStation prompts that follow the bindings: after a settings change (the menu calls it), with pad_layout =
+// pc_prompts or ps_prompts, starts drawing them again in the background when the bindings differ from those drawn. Any
+// thread.
+void romfs_prompts_follow(void);
+// Of the prompts pad_layout asks for: 0 none, 1 drawing, 2 drawn for the next start, -1 failed.
+int romfs_prompts_redraw_state(void);
 const char *romfs_overlay(size_t k, const char **file, uint64_t *size, int *is_added);   // RomFS path of overlay k
 void fs_trace(const char *what, const char *path);         // TOTK_TRACE=fs: one line per open
 

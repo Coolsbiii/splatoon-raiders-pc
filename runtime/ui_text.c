@@ -200,12 +200,14 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "Nintendo for controllers with Nintendo labels and Xbox for the others. Xbox prompts: "
                                 "A is the right one as with Nintendo, and the game shows the Xbox labels (B for A, A "
                                 "for B, Y for X, X for Y). PC prompts: the controller works as with Automatic, and the "
-                                "game shows the keys and mouse buttons that press each button. The prompts change after "
-                                "a restart. The letters are part of the "
-                                 "game's files, so a button you remap in Controls keeps the old letter on screen.",
+                                "game shows the keys and mouse buttons that press each button. PlayStation prompts: "
+                                "cross is A as with Xbox, and the game shows the PlayStation button that presses each "
+                                "button. The prompts change after a restart. PC and PlayStation prompts follow the "
+                                "buttons you remap in Controls; Xbox prompts keep the old letter.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Automatic", [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A right)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A bottom)", [UI_MENU_PAD_LAYOUT_XBOX_PROMPTS] = "Xbox prompts (A right)",
     [UI_MENU_PAD_LAYOUT_PC_PROMPTS] = "PC prompts (keyboard and mouse)",
+    [UI_MENU_PAD_LAYOUT_PS_PROMPTS] = "PlayStation prompts (cross is A)",
     [UI_MENU_PAD_LAYOUT_IN_USE] = "in use: %s",
     [UI_MENU_PAD_LAYOUT_PROMPTS_MISSING] = "prompt files missing: run the setup again",
     [UI_MENU_PAD_LAYOUT_PROMPTS_RESTART] = "prompts change after restart",
@@ -555,12 +557,14 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
                                 "A справа, как в Nintendo, а игра показывает надписи Xbox (B вместо A, A вместо B, Y "
                                 "вместо X, X вместо Y). Подсказки ПК: контроллер работает как в режиме «Автоматически», "
                                 "а игра показывает клавиши и кнопки мыши, которые нажимают каждую кнопку. Подсказки "
-                                "меняются после перезапуска. Буквы записаны в файлах "
-                                 "игры, поэтому у кнопки, переназначенной на вкладке управления, на экране остаётся "
-                                 "прежняя буква.",
+                                "PlayStation: A — крест, как в Xbox, а игра показывает кнопки PlayStation, которые "
+                                "нажимают каждую кнопку. Подсказки меняются после перезапуска. Подсказки ПК и "
+                                "PlayStation следуют за кнопками, переназначенными на вкладке управления; в подсказках "
+                                "Xbox остаётся прежняя буква.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Автоматически", [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A справа)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A снизу)", [UI_MENU_PAD_LAYOUT_XBOX_PROMPTS] = "Подсказки Xbox (A справа)",
     [UI_MENU_PAD_LAYOUT_PC_PROMPTS] = "Подсказки ПК (клавиатура и мышь)",
+    [UI_MENU_PAD_LAYOUT_PS_PROMPTS] = "Подсказки PlayStation (A — крест)",
     [UI_MENU_PAD_LAYOUT_IN_USE] = "сейчас: %s",
     [UI_MENU_PAD_LAYOUT_PROMPTS_MISSING] = "нет файлов подсказок: запустите установку снова",
     [UI_MENU_PAD_LAYOUT_PROMPTS_RESTART] = "подсказки сменятся после перезапуска",
@@ -896,11 +900,13 @@ static const char *const text_ko[UI_TEXT_COUNT] = {
                                 "아래쪽 버튼(PlayStation 컨트롤러의 X). 자동은 Nintendo 표기 컨트롤러에는 Nintendo를, 그 밖에는 "
                                 "Xbox를 선택합니다. Xbox 표시: A는 Nintendo처럼 오른쪽 버튼이고, 게임이 Xbox 표기를 보여 줍니다"
                                 "(A 대신 B, B 대신 A, X 대신 Y, Y 대신 X). PC 표시: 컨트롤러는 자동과 같이 동작하고, 게임이 "
-                                "각 버튼을 누르는 키와 마우스 버튼을 보여 줍니다. 표시는 재시작 후 바뀝니다. 글자는 게임 파일의 "
-                                "일부이므로 조작에서 다시 지정한 버튼은 화면에 이전 글자로 표시됩니다.",
+                                "각 버튼을 누르는 키와 마우스 버튼을 보여 줍니다. PlayStation 표시: Xbox처럼 X 버튼이 A이고, 게임이 "
+                                "각 버튼을 누르는 PlayStation 버튼을 보여 줍니다. 표시는 재시작 후 바뀝니다. PC 표시와 "
+                                "PlayStation 표시는 조작에서 다시 지정한 버튼을 따르고, Xbox 표시는 이전 글자를 유지합니다.",
     [UI_MENU_PAD_LAYOUT_AUTO] = "자동", [UI_MENU_PAD_LAYOUT_NINTENDO] = "Nintendo (A 오른쪽)",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Xbox (A 아래쪽)", [UI_MENU_PAD_LAYOUT_XBOX_PROMPTS] = "Xbox 표시 (A 오른쪽)",
     [UI_MENU_PAD_LAYOUT_PC_PROMPTS] = "PC 표시 (키보드와 마우스)",
+    [UI_MENU_PAD_LAYOUT_PS_PROMPTS] = "PlayStation 표시 (X 버튼이 A)",
     [UI_MENU_PAD_LAYOUT_IN_USE] = "사용 중: %s",
     [UI_MENU_PAD_LAYOUT_PROMPTS_MISSING] = "버튼 표시 파일 없음: 설치를 다시 실행하세요",
     [UI_MENU_PAD_LAYOUT_PROMPTS_RESTART] = "버튼 표시는 재시작 후 바뀝니다",
