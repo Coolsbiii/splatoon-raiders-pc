@@ -20,8 +20,17 @@ int64_t rh_host_now_ns(void) {
     return (int64_t)plat_now_ns();
 }
 
+// The bridge asks at every attempt to open a DualSense's audio device, every few seconds while Windows has it disabled.
+// One reference is taken for all of them: SDL counts references in 8 bits, and the 256th started its audio again, which
+// closed the game's output for good.
 int rh_host_sdl_init(uint32_t subsystems) {
-    if ((subsystems & 0x10u) && !SDL_InitSubSystem(SDL_INIT_AUDIO)) return 0;
-    return 1;
+    static PlatMutex lock = PLAT_MUTEX_INIT;
+    static int held;
+    if (!(subsystems & 0x10u)) return 1;
+    plat_mutex_lock(&lock);
+    if (!held) held = SDL_InitSubSystem(SDL_INIT_AUDIO);
+    int ok = held;
+    plat_mutex_unlock(&lock);
+    return ok;
 }
 #endif

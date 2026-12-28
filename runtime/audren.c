@@ -330,6 +330,7 @@ static void advance_voice(AudioRenderer *r, ServerVoice *v, double out_seconds) 
     v->fraction = want - (double)samples;
     while (samples && v->valid[v->index]) {
         AudrenWaveBuffer *b = &v->buffers[v->index];
+        if (audio_buffer_empty(b)) break;   // an endless empty loop (skip_empty): nothing in it uses up `samples`
         uint64_t length = (uint64_t)(b->end - b->start), left = length - v->offset;
         uint64_t step = samples < left ? samples : left;
         v->offset += step;
