@@ -79,6 +79,52 @@ class OwnRomfs(unittest.TestCase):
             self.assertFalse(R.own_data(dest, old, none))   # the dump is still there: rebuild from it
 
 
+class KeptRomfs(unittest.TestCase):
+    """A run that keeps the RomFS of the install folder needs no space for it, and it notices a lost file."""
+
+    def test_space_counts_the_romfs_only_when_it_is_written(self):
+        import tempfile
+        from collections import namedtuple
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        usage = namedtuple('usage', 'total used free')
+        with tempfile.TemporaryDirectory() as tmp:
+            for writes in (True, False):
+                with self.subTest(writes=writes):
+                    ctx = SimpleNamespace(dest=Path(tmp) / 'SPR', temp=Path(tmp) / 'work', reporter=Mock(),
+                                          info={'romfs_size': 20 << 30}, will_run=lambda step: writes,
+                                          verify_kept=Mock())
+                    free = R.DEST_NEED + R.TEMP_NEED + (1 << 30)
+                    with patch.object(R.shutil, 'disk_usage', return_value=usage(0, 0, free)), \
+                            patch.object(R.Check, 'host'):
+                        if writes:
+                            with self.assertRaises(R.InstallError) as caught:
+                                R.Check().run(ctx)
+                            self.assertEqual(caught.exception.id, 'dkb.space')
+                        else:
+                            R.Check().run(ctx)
+
+    def test_lost_or_cut_file_is_extracted_again(self):
+        import tempfile
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            romfs = Path(tmp) / 'romfs'
+            (romfs / 'Shader').mkdir(parents=True)
+            (romfs / 'Shader' / 'a.bin').write_bytes(b'shader')
+            (romfs / 'Pack.zs').write_bytes(b'pack')
+            listing = R.romfs_listing(romfs)
+            ctx = SimpleNamespace(dest=Path(tmp), info={'hashes': {}, 'romfs_dir': str(romfs), 'romfs_files': 2,
+                                                        'romfs_listing': listing})
+            current = lambda: R.Data().current(ctx, {'romfs_files': 2})
+            self.assertTrue(current())
+            (romfs / 'extra.txt').write_bytes(b'')   # a file the player added is no reason to replace the folder
+            self.assertTrue(current())
+            (romfs / 'Pack.zs').write_bytes(b'pa')
+            self.assertFalse(current())
+            (romfs / 'Pack.zs').unlink()
+            self.assertFalse(current())
+
+
 class DirectMouseLift(unittest.TestCase):
     def test_setup_requests_detection_and_warns_when_unavailable(self):
         import tempfile
