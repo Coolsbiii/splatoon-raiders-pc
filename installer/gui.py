@@ -801,7 +801,7 @@ def main(argv=None):
     for name in ('package', 'toolchain', 'deps', 'ninja', 'dll-dir', 'translator', 'dotnet'):
         ap.add_argument('--' + name, type=Path)
     ap.add_argument('--jobs', type=int, default=6)
-    ap.add_argument('--no-update-check', action='store_true', help='do not look for a newer release (or DKB_NO_UPDATE_CHECK=1)')
+    ap.add_argument('--no-update-check', action='store_true', help='do not look for a newer release (or SPR_NO_UPDATE_CHECK=1)')
     args = ap.parse_args(argv)
     layout = layouts.find(args.root)
     if args.selftest:

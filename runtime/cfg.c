@@ -291,17 +291,18 @@ static int profile_of(void) {
 
 const char *cfg_device_profile(void) { return profile_of() ? "deck" : "desktop"; }
 
-// DKB_X in the environment stands for TOTK_X and wins over it: the TOTK_ names come from TotK Recomp and stay, so its
-// fixes keep applying without a rename.
-static const char *dkb_alias(const char *name) {
+// SPR_X, then DKB_X, in the environment stand for TOTK_X and win over it: the TOTK_ names come from TotK Recomp and stay
+// in the code, so its fixes keep applying without a rename.
+static const char *env_alias(const char *prefix, const char *name) {
     char alias[96];
     if (strncmp(name, PREFIX, PREFIX_LEN) || strlen(name) >= sizeof alias - 1) return NULL;
-    snprintf(alias, sizeof alias, "DKB_%s", name + PREFIX_LEN);
+    snprintf(alias, sizeof alias, "%s%s", prefix, name + PREFIX_LEN);
     return getenv(alias);
 }
 
 static const char *env_of(const char *name) {
-    const char *e = dkb_alias(name);
+    const char *e = env_alias("SPR_", name);
+    if (!e) e = env_alias("DKB_", name);
     return e ? e : getenv(name);
 }
 
@@ -710,7 +711,7 @@ static void load_ini(void) {
     for (int i = 0; i < n_entries; i++) {
         char var[128];
         snprintf(var, sizeof var, PREFIX "%s", entries[i].key);
-        if (env_of(var)) rt_log("cfg: %s (or its DKB_ name) is set in the environment and overrides the settings file", var);
+        if (env_of(var)) rt_log("cfg: SPR_%s (or its DKB_ or TOTK_ name) is set in the environment and overrides the settings file", var + PREFIX_LEN);
     }
 }
 
