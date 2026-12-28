@@ -717,6 +717,8 @@ static int resolve_locked(uint64_t addr, uint64_t size, VkMemSpan *out) {
     return ok;
 }
 
+uint64_t vk_mem_map_gen(void) { return __atomic_load_n(&pool_gen, __ATOMIC_ACQUIRE); }
+
 uint64_t vk_mem_gen(void) {
     return __atomic_load_n(&pool_gen, __ATOMIC_ACQUIRE) + __atomic_load_n(&mirror_gen, __ATOMIC_ACQUIRE);
 }

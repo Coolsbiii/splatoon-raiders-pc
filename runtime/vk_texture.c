@@ -1212,9 +1212,9 @@ static int descriptor_key(const dpool_ref *pool, int id, uint32_t limit, VkDescK
     return vk_mem_descriptor_key(pool->addr + (uint64_t)(uint32_t)id * NVN_DESCRIPTOR_BYTES, NVN_DESCRIPTOR_BYTES, key);
 }
 
-// The entry last found at a descriptor address, kept while no address mapping changed (vk_mem_gen). The replay asks for
+// The entry last found at a descriptor address, kept while no address mapping changed (vk_mem_map_gen). The replay asks for
 // the same slots for every draw that binds them, and each answer costs a pool search and a hash probe.
-// Direct-mapped, texture lock held. An entry is freed only after its pool left the index, which moves vk_mem_gen.
+// Direct-mapped, texture lock held. An entry is freed only after its pool left the index, which moves the generation.
 #define DESC_HIT_N 8192
 typedef struct { uint64_t addr, gen; DescSlot *d; } DescHit;
 static DescHit desc_hit[DESC_HIT_N];
@@ -1222,7 +1222,7 @@ static DescHit desc_hit[DESC_HIT_N];
 // Texture lock held. Entries are addressed by their bytes, so wrappers and overlapping table views share updates.
 static DescSlot *descriptor_slot(const dpool_ref *pool, int id, uint32_t limit, int create) {
     if (!pool || id < 0 || (uint32_t)id >= pool->count || pool->count > limit) return NULL;
-    uint64_t addr = pool->addr + (uint64_t)(uint32_t)id * NVN_DESCRIPTOR_BYTES, gen = vk_mem_gen();   // before the lookup
+    uint64_t addr = pool->addr + (uint64_t)(uint32_t)id * NVN_DESCRIPTOR_BYTES, gen = vk_mem_map_gen();   // before the lookup
     DescHit *c = &desc_hit[addr / NVN_DESCRIPTOR_BYTES % DESC_HIT_N];
     if (c->d && c->addr == addr && c->gen == gen) return c->d;
     VkDescKey key;

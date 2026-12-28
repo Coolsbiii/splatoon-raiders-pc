@@ -240,8 +240,7 @@ def source():
             'static nvn_hmap by_addr', 'static nvn_hmap descriptors', 'static DescHit desc_hit[', 'static uint32_t slots_gen',
             'static uint32_t samp_gen', 'static uint32_t reg_serial', 'static uint32_t agen[AGEN_N]',
             'static uint32_t submit_epoch', 'static volatile int32_t tex_ready')),
-            (memory, ('static PlatMutex pool_lock', 'static pidx pool_index', 'static uint64_t pool_gen',
-                      'static uint64_t mirror_gen')),
+            (memory, ('static PlatMutex pool_lock', 'static pidx pool_index', 'static uint64_t pool_gen')),
             (common, ('static PlatMutex once_lock', 'static PlatCond once_done'))):
         parts += [statement(text, name) for name in names]
     parts += [r'''
@@ -256,7 +255,7 @@ static void unlock(void) { plat_rmutex_unlock(&tex_lock); }
             (core, ('void nvn_called(',)),
             (tex, ('static void tex_init(', 'static void log_limited(',
                 'static uint32_t agen_idx(', 'static void make_key(', 'static int same_but_swizzle(')),
-            (memory, ('int vk_mem_descriptor_key(', 'uint64_t vk_mem_gen(')),
+            (memory, ('int vk_mem_descriptor_key(', 'uint64_t vk_mem_map_gen(')),
             (tex, ('static int descriptor_key(', 'static DescSlot *descriptor_slot(', 'static void descriptor_registered(',
                 'void vk_texture_register(', 'static Tex *slot_resolve(', 'uint64_t vk_texture_slot_token(',
                 'const VkTexImage *vk_texture_by_id_locked(', 'void vk_sampler_register(', 'int vk_sampler_params(',
