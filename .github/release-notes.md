@@ -1,4 +1,4 @@
-## v0.5.0: updates from the F1 menu, gyro calibration and frame generation
+## v0.5.1: smaller 3D sizes for weak graphics cards
 
 # **Don't forget to follow me on X for news about the next releases: https://x.com/Lyriiiie**
 
@@ -9,24 +9,32 @@ SPR Recomp: a static recompilation of *Splatoon Raiders* (Switch 2) to a native 
 
 ## Thank you, eliasm4r
 
-**Most of this release comes from [eliasm4r](https://github.com/eliasm4r)**, who sent eleven pull requests (#84 to #94): the sound fix, frame generation, amiibo, the smoother and cheaper frames and the setup fixes below. Thank you!
+**Most of 0.5.0, which this release includes, comes from [eliasm4r](https://github.com/eliasm4r)**, who sent eleven pull requests (#84 to #94): the sound fix, frame generation, amiibo, the smoother and cheaper frames and the setup fixes below. Thank you!
+
+## New in 0.5.1
+
+If you have 0.5.0, *Update SPR Recomp* (F1 menu, Menu) can get this version; that button is still experimental.
+
+- **3D below 720p** - **experimental**. *3D resolution* (F1 menu, Screen) has two smaller sizes, Balanced (59 %) and Performance (50 %, 960x540 at 1080p), and Ultra performance (33 %) at 4K. The HUD stays sharp and the change applies at once. For weak graphics cards; it does not help when the processor is the limit. Thanks to [VitrelArc](https://github.com/VitrelArc/SPR-Recomp-Vitrel), who found where the game picks that size. Needs update 65536.
+- **720p and 900p output** - **experimental**. Two smaller choices in *Resolution* (after a restart). The HUD gets softer too, so try *3D resolution* first.
+- **amiibo outfits**: changed it so you can only unlock amiibo outfits with your own amiibo.
+- **Log**: with the fixed game speed on, `logs/spr.log` now says how long the game's own steps take, which helps with reports of slow fights.
 
 ## New in 0.5.0
 
 Each entry says whether it is **tested** or **experimental**. Experimental means that the code is in, but the maintainer has no hardware or setup to confirm it, or has not played it for long: please report whether it works for you.
 
-- **Update from the game** - **experimental**. *Update SPR Recomp* (F1 menu, Menu) looks for a new version, downloads its setup, checks it and starts it with your install folder filled in; press Install there. Saves and settings are kept, and your dump must still be where it was. **You still have to download 0.5.0 by hand**: the button is there from this version on. The game asks GitHub for the newest version when you first open the menu; turn *Look for updates* off in the same tab if you do not want that. With RecompLauncher, update there.
+- **Update from the game** - **experimental**. *Update SPR Recomp* (F1 menu, Menu) looks for a new version, downloads its setup, checks it and starts it with your install folder filled in; press Install there. Saves and settings are kept, and your dump must still be where it was. The button is there from 0.5.0 on: from an older version, download this one by hand. The game asks GitHub for the newest version when you first open the menu; turn *Look for updates* off in the same tab if you do not want that. With RecompLauncher, update there.
 - **Calibrate gyro** (issue #72) - **experimental**. If the camera slides by itself, keep the controller still, in the hand or on a table, and choose *Calibrate gyro* (F1 menu, Controls). It also takes out the sideways drift, and the result is kept for that controller.
 - **No more lost sound with a DualSense on USB** (pull request #84) - **experimental** here: not tried with a real DualSense by the maintainer.
 - **Frame generation: 120, 144 or 240 FPS** (pull request #85) - **experimental**, off by default. *Frame rate (frame generation)* (F1 menu, Game) makes pictures between the game's own 60, up to your screen's refresh rate. The motion looks smoother, but the controls answer about one frame later and fast edges can shimmer. In one test on an RTX 3050 the game's own rate fell to about 45 at times; if it does for you, set it back to 60 FPS. Not tried on AMD, Intel or Linux.
 - **Your own amiibo dumps** (issue #67, pull request #90) - **experimental**. Put the `.bin` dumps of your figures in the `amiibo` folder and choose one in the F1 menu, Controls.
-- **A button for the amiibo outfits** (pull request #88) - **experimental**. *Unlock all amiibo outfits* (F1 menu, Game) gives them without a figure. They stay in your save for good.
 - **Frames come out more evenly** (pull request #91), for about 15 ms of latency at 60 fps. `TOTK_PRESENT_HOLD=0` is the old way.
 - **Less processor work for each draw** (pull requests #92 and #93).
 - **The setup** (pull requests #86, #87 and #94): it no longer asks for disk space for game files it keeps, extracts lost ones again, reads a settings file saved in a Windows code page, and leaves the game data whole when it runs while the game is open.
 - **The log is now `logs/spr.log`** (pull request #89), not `dkb.log`.
 
-**Not fixed yet:** the special gauge's fire in ultrawide, the green picture on RX 580 cards (issue #65), the black blocks on an RX 6650 XT (issue #77), AMD crashes (issues #28, #56, #64 and #80) and the flickering foliage on Intel Arc (issue #37).
+**Not fixed yet:** big fights that drop well below 60 fps when the processor is the limit, the special gauge's fire in ultrawide, the green picture on RX 580 cards (issue #65), the black blocks on an RX 6650 XT (issue #77), AMD crashes (issues #28, #56, #64 and #80) and the flickering foliage on Intel Arc (issue #37).
 
 ## If a problem stays or a new one shows: what to send
 
@@ -88,7 +96,7 @@ Both hold the same setup, which builds the game on your machine; neither holds g
 
 - The title, the opening cutscene, the character creator, the hub and the first gameplay zone render and play at about 60 fps on an RTX 3050, with the player's body drawn.
 - The game's neural-network upscaler is stood in for by FSR 1 EASU.
-- Resolution (F1 menu, Graphics, after restart): 1080p, 1440p or 4K docked; handheld renders 1280x720 at 1080p and 1920x1080 above. The higher modes are the game's own and have not been played through whole missions yet.
+- Resolution (F1 menu, Graphics, after restart): 720p, 900p, 1080p, 1440p or 4K docked; handheld renders 1280x720 up to 1080p and 1920x1080 above. The higher modes are the game's own and have not been played through whole missions yet.
 - The settings that act on Bananza patch sets (render scale, real-time frame timing) are hidden in the Raiders menu: the build has no patch sets.
 
 ## Requirements
