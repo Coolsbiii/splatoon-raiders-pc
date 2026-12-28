@@ -439,6 +439,19 @@ def run_tool(ctx, step, command, env=None, cwd=None, name=None):
     plain_outputs(ctx)
 
 
+def replace_romfs(romfs, part):
+    """<part>/romfs becomes romfs. The old one moves into part (deleted with it) in one step, which Windows refuses while
+    the game has a file of it open; deleting it in place stopped at that file with half of the folder gone."""
+    B.ensure_plain(romfs)
+    if romfs.exists():
+        B.plain_tree(romfs)
+        try:
+            os.replace(romfs, part / 'replaced')
+        except PermissionError:
+            raise InstallError('compile.exe_in_use', path=str(romfs)) from None
+    os.replace(part / 'romfs', romfs)
+
+
 class Check(B.Check):
     allow_v2 = True
 
@@ -496,12 +509,7 @@ class Data(Step):
             listing = romfs_listing(part / 'romfs')
             if B.digest(listing) != ctx.info['romfs_id']:
                 raise InstallError('dkb.input_changed', path=sources['nup'])
-            romfs = ctx.dest / 'romfs'
-            B.ensure_plain(romfs)
-            if romfs.exists():
-                B.plain_tree(romfs)
-                shutil.rmtree(romfs)
-            os.replace(part / 'romfs', romfs)
+            replace_romfs(ctx.dest / 'romfs', part)
             exefs = part / 'exefs'
         else:
             exefs = Path(sources['exefs'])
@@ -519,12 +527,7 @@ class Data(Step):
             link_or_copy_tree(source, part / 'romfs')
             if B.digest(romfs_listing(part / 'romfs')) != ctx.info['romfs_id']:
                 raise InstallError('dkb.input_changed', path=str(source))
-            romfs = ctx.dest / 'romfs'
-            B.ensure_plain(romfs)
-            if romfs.exists():
-                B.plain_tree(romfs)
-                shutil.rmtree(romfs)
-            os.replace(part / 'romfs', romfs)
+            replace_romfs(ctx.dest / 'romfs', part)
         for name in ctx.info['hashes']:
             B.copy_file(exefs / name, ctx.dest / 'exefs' / name)
         check_exefs(ctx.dest / 'exefs', ctx.info['hashes'])
