@@ -50,6 +50,7 @@ void vk_queue_lock(void);
 void vk_queue_unlock(void);
 int res_sizes(unsigned out[2], unsigned scene[2]);
 double frame_step_limit_hz(void);
+int vk_fgauto_shown(void);   // vk_fgauto.h: pictures shown for the last game frame
 int frame_step_realtime(void);
 int rt_patch_set(const char *name);
 int ov_amiibo_dir(char *buf, size_t n);
@@ -343,7 +344,7 @@ static int vk_up(const MenuTarget *t) {
     ii.Queue = t->queue;
     ii.DescriptorPoolSize = 16;
     ii.MinImageCount = 2;
-    ii.ImageCount = 4;   // vertex buffers rotate per recorded frame: more than vk_present.c's 2 frames in flight
+    ii.ImageCount = 10;   // vertex buffers rotate per recorded frame: more than vk_present.c's 8 frames in flight
     ii.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
     ii.UseDynamicRendering = true;
     g_vk_fmt = t->format;
@@ -740,6 +741,24 @@ static void row_fps_limit() {
                     rt_game_version ? UI_MENU_FPS_LIMIT_DESC : UI_MENU_DKB_FPS_LIMIT_DESC, cur);
 }
 
+// The frame rate shown, through frame generation (vk_fgauto.cpp): off is the game's own 60 in Raiders, and what is above
+// it is made, never drawn by the game. Rates past the screen's own are left out, but for the one set; 2x
+// (vk_framegen.c) is for the file and shows only when it is set there.
+static void row_frame_gen() {
+    static const char *const more[] = {"120", "144", "240", "auto", "2x"};
+    const char *const shown[] = {"120 FPS", "144 FPS", "240 FPS", menu_text(UI_MENU_FRAME_GEN_AUTO), "2x"};
+    const char *vals[6] = {"off"}, *names[6] = {raiders() ? "60 FPS" : menu_text(UI_MENU_OFF)};
+    const char *now = cfg_value("TOTK_FRAME_GEN");
+    int n = 1, cur = 0;
+    for (int i = 0; i < 5; i++) {
+        const bool set = !strcmp(now, more[i]);
+        if (!set && (i == 4 || atoi(more[i]) > gfx_window_refresh_hz() + 1)) continue;
+        if (set) cur = n;
+        vals[n] = more[i], names[n++] = shown[i];
+    }
+    opt_choice_list("TOTK_FRAME_GEN", UI_MENU_FRAME_GEN, vals, names, n, UI_MENU_FRAME_GEN_DESC, cur);
+}
+
 // The menu's name of a TOTK_VK_PRESENT mode (gfx_window_present_mode); NULL for another.
 static const char *present_name(const char *mode) {
     static const struct { const char *mode; UiTextId name; } names[] = {
@@ -859,6 +878,7 @@ static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 300000000
 
 static void tab_game(float scale) {
     opt_begin("##game", scale);
+    row_frame_gen();
     if (!raiders()) {   // the frame limit and the clock follow Bananza's timing patch
         row_fps_limit();
         opt_toggle("TOTK_REALTIME", UI_MENU_REALTIME,
@@ -1408,7 +1428,7 @@ static void perf_tick(uint64_t now, const MenuTarget *t) {
         g_perf_frames = 0;
     } else {
         g_perf_win_ns += d;
-        g_perf_frames++;
+        g_perf_frames += vk_fgauto_shown();   // the pictures frame generation made are shown too
         if (d > g_perf_max_ns) g_perf_max_ns = d;
         if (g_perf_win_ns >= 500000000ull) {
             snprintf(g_perf_text, sizeof g_perf_text, menu_text(UI_PERF_LINE_FPS), g_perf_frames * 1e9 / g_perf_win_ns);
@@ -1543,7 +1563,7 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
         perf_cell(UI_MENU_OV_GAME_GB, perf_gb(s.ram_game_mb));
         ImGui::TableNextColumn();   // the frame row: no label, the rate in its place
         char b[64];
-        snprintf(b, sizeof b, menu_text(UI_MENU_OV_FPS), s.fps);
+        snprintf(b, sizeof b, menu_text(UI_MENU_OV_FPS), s.fps * vk_fgauto_shown());
         ImGui::TextColored(fps_c, "%s", b);
         perf_cell(UI_MENU_OV_FRAME_MS, s.frame_ms_avg);
         perf_cell(UI_MENU_OV_MAX_MS, s.frame_ms_max);

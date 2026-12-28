@@ -26,6 +26,10 @@ typedef struct VkCtx {
     VkQueue gfx_queue;                      // graphics + present
     VkQueue xfer_queue;                     // equals gfx_queue when xfer_shared
     int xfer_shared;                        // 1: no separate queue; serialise with gfx_queue
+    // A compute family's queue that can present, for frame_gen = auto (vk_fgauto.cpp): on gfx_queue a present waits behind
+    // the game's next frame. UINT32_MAX and NULL when the GPU has none.
+    uint32_t present_family;
+    VkQueue present_queue;
     VmaAllocator vma;
     VkSemaphore timeline;                   // one timeline semaphore; values are issued by vk_sync.c
     VkDebugUtilsMessengerEXT messenger;
@@ -172,6 +176,13 @@ void vk_hdr_ui_compose(VkCommandBuffer cb, VkImageView dst_view, VkFormat fmt, u
 void vk_hdr_to_srgb8(const uint8_t *in, uint8_t *out, size_t px, int a2r);
 void vk_hdr_release(void);   // before the device goes away
 void vk_present_flip(void);
+// Pictures presented ahead (vk_fgauto.cpp): submits the blit of a w x h picture without presenting the ones before it.
+// made: not the game's own (no thumbnail or capture of it); first: the menu overlay is laid out anew (a set's next
+// pictures show the same). Returns its ticket for vk_present_flip_to, which presents up to it; 0: no blit went out.
+uint64_t vk_present_ahead(VkImage src, VkFormat fmt, int w, int h, int made, int first);
+void vk_present_flip_to(uint64_t ticket);
+int vk_present_spare(void);      // how many pictures can wait at once without blocking
+void vk_wait_until(uint64_t at); // vk_backend.c: sleeps until kern_now_ns() reaches at
 // TOTK_FLIGHT thumbnails (GfxBackend.thumbs_enable, thumbs_read; flight.c): the present thread blits every presented
 // frame into a host-visible ring of n thumbnails.
 void vk_thumbs_enable(int n);            // before the first present; n slots of FLIGHT_THUMB_W x FLIGHT_THUMB_H
