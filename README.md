@@ -43,6 +43,9 @@ table, and choose **Calibrate gyro** in the F1 menu's Controls tab; the result i
 **Below 60 fps** the game slows down, because it runs one step of itself per picture. *Game speed below 60 FPS* (F1 menu, Game tab,
 after a restart, **experimental**, off by default) keeps its normal speed.
 
+**Above 60 fps**, *Frame rate (frame generation)* (F1 menu, Game tab, **experimental**, off by default) makes pictures
+between the game's own, up to 240 a second and your screen's refresh rate. The controls answer about one frame later.
+
 **Game versions.** Update 65536 is the only version SPR Recomp is developed and tested on. The setup also builds the base
 game (1.0.0) and later updates, but that support is **experimental**: it is not certain that they build, start or play
 correctly. The setup says so with a warning when it sees another version. Report problems on another version only after
@@ -118,7 +121,7 @@ then compiling about 280 MB of generated C, then preparing the shaders); later s
 Press **F1** in the game, open the **Menu** tab and choose **Update SPR Recomp**. It looks for a new version, downloads
 its setup and checks it; press the row again to close the game and start the setup, then press **Install** there. The
 setup uses your install folder and your dump again, so keep the dump where it was, and it keeps your saves and settings.
-This is there from the first release after 0.4.0 on: to get to that one, download the setup from the
+This is there from version 0.5.0 on: from an older one, download the setup from the
 [latest release](https://github.com/Elie-0066/SPR-Recomp-Project/releases/latest) once more, run it and choose the same
 folder. If you installed with RecompLauncher, update there.
 

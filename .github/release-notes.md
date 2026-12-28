@@ -1,4 +1,4 @@
-## v0.4.0: normal game speed below 60 fps, AMD fixes, PlayStation prompts and ultrawide fixes
+## v0.5.0: updates from the F1 menu, gyro calibration and frame generation
 
 # **Don't forget to follow me on X for news about the next releases: https://x.com/Lyriiiie**
 
@@ -7,27 +7,26 @@
 
 SPR Recomp: a static recompilation of *Splatoon Raiders* (Switch 2) to a native Windows and Linux executable with a Vulkan renderer. It is an experimental fork of DKB Recomp (itself built on TotK Recomp).
 
-## Thank you, VitrelArc
+## Thank you, eliasm4r
 
-**A big part of this release comes from [VitrelArc](https://github.com/VitrelArc) and their fork, [SPR-Recomp-Vitrel](https://github.com/VitrelArc/SPR-Recomp-Vitrel).** They found and fixed the crashes, the AMD problems and the game speed listed below, tried their fork on AMD, NVIDIA and the Steam Deck, and offered the work back to this project. Their fork has more features than were taken here, so have a look at it. Thank you!
+**Most of this release comes from [eliasm4r](https://github.com/eliasm4r)**, who sent eleven pull requests (#84 to #94): the sound fix, frame generation, amiibo, the smoother and cheaper frames and the setup fixes below. Thank you!
 
-Thank you also to [haoccy0u](https://github.com/haoccy0u) for the faster ink of pull request #81, and to clawd, OctoRuler_ and MoltenSkull46 for their reports on Discord.
-
-## New in 0.4.0
+## New in 0.5.0
 
 Each entry says whether it is **tested** or **experimental**. Experimental means that the code is in, but the maintainer has no hardware or setup to confirm it, or has not played it for long: please report whether it works for you.
 
-- **Normal game speed below 60 fps** (issues #68 and #79), by VitrelArc - **experimental**, off by default. *Game speed below 60 FPS* (F1 menu, Game, after restart) lets the game run several steps for one picture, so it no longer goes into slow motion. It costs processor time, needs update 65536, and below 15 fps the game still slows down. The fork reported flickering in loading screens and crackling sound in long sessions.
-- **No more crash when the game reads the touch screen** (issue #82), by VitrelArc.
-- **No more crash in the F1 menu when a key follows the controller's X button**, by VitrelArc.
-- **AMD: no more white streaks on the sea, and faster fog in raids**, by VitrelArc - **experimental** here: no AMD card has been tried by the maintainer.
-- **Faster raids**: the ink, the mission's ink map and the counters cost less, by VitrelArc and haoccy0u (pull request #81).
-- **PlayStation button prompts** - *Button layout: PlayStation prompts* (F1 menu, Controls) shows cross, circle, square, triangle, L1, R1, L2, R2, Options and Create, and follows the buttons you bound, from the next start. Cross plays A; swap the two in the same tab if you prefer circle. The sticks, the directional pad and a few fixed pictures keep the Switch's icons. **Experimental**: not tried with a real DualSense yet.
-- **Ultrawide: the coin counters show their digits again** - **tested** at 21:9.
-- **The gyro's drift is learnt with less exact sensors too** (issue #72) - **experimental**. Leave the controller still on a table for a second. Slow aiming is not touched.
-- **The setup shows the game version it found**, by VitrelArc.
+- **Update from the game** - **experimental**. *Update SPR Recomp* (F1 menu, Menu) looks for a new version, downloads its setup, checks it and starts it with your install folder filled in; press Install there. Saves and settings are kept, and your dump must still be where it was. **You still have to download 0.5.0 by hand**: the button is there from this version on. The game asks GitHub for the newest version when you first open the menu; turn *Look for updates* off in the same tab if you do not want that. With RecompLauncher, update there.
+- **Calibrate gyro** (issue #72) - **experimental**. If the camera slides by itself, keep the controller still, in the hand or on a table, and choose *Calibrate gyro* (F1 menu, Controls). It also takes out the sideways drift, and the result is kept for that controller.
+- **No more lost sound with a DualSense on USB** (pull request #84) - **experimental** here: not tried with a real DualSense by the maintainer.
+- **Frame generation: 120, 144 or 240 FPS** (pull request #85) - **experimental**, off by default. *Frame rate (frame generation)* (F1 menu, Game) makes pictures between the game's own 60, up to your screen's refresh rate. The motion looks smoother, but the controls answer about one frame later and fast edges can shimmer. In one test on an RTX 3050 the game's own rate fell to about 45 at times; if it does for you, set it back to 60 FPS. Not tried on AMD, Intel or Linux.
+- **Your own amiibo dumps** (issue #67, pull request #90) - **experimental**. Put the `.bin` dumps of your figures in the `amiibo` folder and choose one in the F1 menu, Controls.
+- **A button for the amiibo outfits** (pull request #88) - **experimental**. *Unlock all amiibo outfits* (F1 menu, Game) gives them without a figure. They stay in your save for good.
+- **Frames come out more evenly** (pull request #91), for about 15 ms of latency at 60 fps. `TOTK_PRESENT_HOLD=0` is the old way.
+- **Less processor work for each draw** (pull requests #92 and #93).
+- **The setup** (pull requests #86, #87 and #94): it no longer asks for disk space for game files it keeps, extracts lost ones again, reads a settings file saved in a Windows code page, and leaves the game data whole when it runs while the game is open.
+- **The log is now `logs/spr.log`** (pull request #89), not `dkb.log`.
 
-**Not fixed yet:** the gyro still drifts slowly sideways while held (issue #72; the recentre button brings it back), the special gauge's fire in ultrawide, the green picture on RX 580 cards (issue #65), the black blocks on an RX 6650 XT (issue #77), AMD crashes (issues #28, #56, #64 and #80) and the flickering foliage on Intel Arc (issue #37).
+**Not fixed yet:** the special gauge's fire in ultrawide, the green picture on RX 580 cards (issue #65), the black blocks on an RX 6650 XT (issue #77), AMD crashes (issues #28, #56, #64 and #80) and the flickering foliage on Intel Arc (issue #37).
 
 ## If a problem stays or a new one shows: what to send
 
@@ -70,7 +69,7 @@ Close the window or the terminal between two tries so a setting does not stay on
 
 Never attach game files, keys, your dump or anything from the setup's build folder: the log, screenshots and the `dump` folder are all that is needed.
 
-Everything from 0.3.1 (the mission 4 crash fix, the PC button prompts, Switch 2 controllers over Bluetooth, HD rumble), 0.3.0 (3D at full resolution, the mods folder), 0.2.7 (the AMD vertex fix, the Linux memory fix) and 0.2.6 (the GPU picked in the F1 menu kept by name, the gyro bias removed while the controller rests, the `romfs` folder found next to the game, HDR only when Windows has it on) is in this release too.
+Everything from 0.4.0 (normal game speed below 60 fps, the AMD streak and fog fixes and the crash fixes by [VitrelArc](https://github.com/VitrelArc/SPR-Recomp-Vitrel), the PlayStation button prompts), 0.3.1 (the mission 4 crash fix, the PC button prompts, Switch 2 controllers over Bluetooth, HD rumble), 0.3.0 (3D at full resolution, the mods folder), 0.2.7 (the AMD vertex fix, the Linux memory fix) and 0.2.6 (the GPU picked in the F1 menu kept by name, the gyro bias removed while the controller rests, the `romfs` folder found next to the game, HDR only when Windows has it on) is in this release too.
 
 ## Downloads
 
