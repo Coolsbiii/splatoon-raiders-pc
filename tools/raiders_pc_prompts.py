@@ -23,7 +23,7 @@ Home and Capture) keep the Switch icons. The PlayStation style also keeps the ga
 same on that controller, and the picture of a button no controller button presses. Names, glyph indices and formats are
 checked before anything is written: another game version stops the tool. Decompressed files keep their sizes.
 
-Input: the loose RomFS folder the game runs from (--romfs), optionally the install's dkb.ini (--binds: the first key
+Input: the loose RomFS folder the game runs from (--romfs), optionally the install's spr.ini (--binds: the first key
 of each bind_ line, as tools/button_icons.py pc_binds reads it, over the keyboard defaults of runtime/input_map.c; the
 PlayStation style takes the first controller button, ps_binds).
 Output: <out>/<path> for each rewritten archive, <out>/manifest.tsv as runtime/romfs.c overlay_load reads it, and
@@ -665,7 +665,7 @@ def main():
     ap.add_argument('--romfs', type=Path, required=True, help='the loose RomFS folder the game runs from')
     ap.add_argument('--out', type=Path, required=True, help='the romfs-patches-<style> folder to write')
     ap.add_argument('--style', choices=STYLES, default='pc', help='pc: keyboard and mouse, ps: PlayStation controller')
-    ap.add_argument('--binds', type=Path, help="the install's dkb.ini: its bind_ lines choose the keys drawn")
+    ap.add_argument('--binds', type=Path, help="the install's spr.ini: its bind_ lines choose the keys drawn")
     ap.add_argument('--level', type=int, default=12, help='zstd level of the rewritten archives (default 12)')
     args = ap.parse_args()
     ini_text = args.binds.read_text(encoding='utf-8', errors='replace') if args.binds else None

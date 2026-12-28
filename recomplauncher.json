@@ -47,7 +47,15 @@
             "format": "ini",
             "file": [
                 {
-                    "path": "{install}/game/dkb.ini"
+                    "path": "{install}/game/spr.ini",
+                    "if": "{install}/game/spr.ini"
+                },
+                {
+                    "path": "{install}/game/dkb.ini",
+                    "if": "{install}/game/dkb.ini"
+                },
+                {
+                    "path": "{install}/game/spr.ini"
                 }
             ]
         }

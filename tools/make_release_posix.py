@@ -81,7 +81,7 @@ def main():
     out.mkdir(parents=True)
 
     mr.GAME = 'dkb'
-    mr.build_sources(out)   # recomp/, tools/ (+ xlate, vendor/ryujinx), data/, installer/, dkb.ini.example, notices, VERSION
+    mr.build_sources(out)   # recomp/, tools/ (+ xlate, vendor/ryujinx), data/, installer/, the .ini.example, notices, VERSION
     mr.runtime_lib(out, None)   # every runtime source, headers and dkb.ico
     for f in EXTRA_TOOLS:
         shutil.copy2(ROOT / 'tools' / f, out / 'tools' / f)

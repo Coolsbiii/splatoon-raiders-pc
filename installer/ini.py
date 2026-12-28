@@ -1,6 +1,6 @@
 """totk.ini: set the game language and keep everything else (keys and syntax as runtime/cfg.c reads them).
 
-A new file starts from totk.ini.example, whose lines are all commented defaults. The language goes into `lang`
+A new file starts from spr.ini.example, whose lines are all commented defaults. The language goes into `lang`
 (a Switch language code, runtime/ov_system.c): an active `lang = ...` line is rewritten in place, else the commented
 `# lang = ...` line of the example is activated, else the line is added to [language] (created at the end if
 missing). Other lines, comments and line order stay as they are.
@@ -59,14 +59,14 @@ def get_language(text):
     return None
 
 
-def write(dest, lang, example=None, name='totk.ini', fallback=None):
-    """Write dest/<name> with lang; an existing file keeps its other lines. Without that file, an existing
-    dest/<fallback> (the older name) is the starting text. Returns the path."""
+def write(dest, lang, example=None, name='totk.ini', fallbacks=()):
+    """Write dest/<name> with lang; an existing file keeps its other lines. Without that file, the
+    first of dest/<fallbacks> (its older names) that exists is the starting text. Returns the path."""
     path = Path(dest) / name
-    old = Path(dest) / fallback if fallback else None
-    if path.is_file() or (old and old.is_file()):
+    old = next((p for p in (path, *(Path(dest) / f for f in fallbacks)) if p.is_file()), None)
+    if old:
         # surrogateescape keeps the bytes of a file saved in a Windows code page, which the game reads too
-        text = (path if path.is_file() else old).read_text(encoding='utf-8-sig', errors='surrogateescape')
+        text = old.read_text(encoding='utf-8-sig', errors='surrogateescape')
     elif example and Path(example).is_file():
         text = Path(example).read_text(encoding='utf-8')
     else:

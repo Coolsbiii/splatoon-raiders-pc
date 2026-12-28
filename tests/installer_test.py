@@ -248,6 +248,17 @@ class IniTest(unittest.TestCase):
             ini.write(d, 'fr', None, 'dkb.ini')
             self.assertEqual(path.read_bytes(), '# réglages\nlang = fr\nromfs_mods = D:/Vidéo\n'.encode('cp1252'))
 
+    def test_the_first_older_name_is_the_starting_text(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, sense in (('totk.ini', 1), ('dkb.ini', 2)):
+                (Path(d) / name).write_text(f'lang = en-US\nmouse_sens = {sense}\n')
+            path = ini.write(d, 'fr', None, 'spr.ini', fallbacks=('dkb.ini', 'totk.ini'))
+            self.assertEqual(path.name, 'spr.ini')
+            self.assertEqual(path.read_text(), 'lang = fr\nmouse_sens = 2\n')
+            (Path(d) / 'dkb.ini').write_text('mouse_sens = 3\n')   # spr.ini is there: the old file no longer counts
+            ini.write(d, 'ja', None, 'spr.ini', fallbacks=('dkb.ini', 'totk.ini'))
+            self.assertEqual(path.read_text(), 'lang = ja\nmouse_sens = 2\n')
+
 
 class CleanupTest(unittest.TestCase):
     """The real Cleanup step on a finished install whose romfs/ is intact, emptied or gone (#107)."""
@@ -266,7 +277,7 @@ class CleanupTest(unittest.TestCase):
         self.expected = {'romfs': {'size': len(image), 'sha256': digest}}
         self.ctx = SimpleNamespace(reporter=Reporter(out=io.StringIO(), log_path=base / 'x.log'), dest=self.dest,
                                    temp=temp, lang='en-US', state={},
-                                   layout=SimpleNamespace(ini_example=ROOT / 'totk.ini.example'))
+                                   layout=SimpleNamespace(ini_example=ROOT / 'spr.ini.example'))
         self.saved = steps.expected_update
         steps.expected_update = lambda ctx: self.expected
 

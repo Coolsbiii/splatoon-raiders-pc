@@ -3,7 +3,7 @@
 > [!NOTE]
 > This page comes from TotK Recomp; SPR Recomp keeps the same input code, so it applies to *Splatoon Raiders*. Setting
 > and file names are written below with the TotK Recomp names: read `TOTK_*` as `DKB_*` if you prefer (both work, `DKB_`
-> wins), `totk.ini` as `dkb.ini` and `totk.exe` as `spr-recomp.exe`. The "Action" column and the game-specific
+> wins), `totk.ini` as `spr.ini` and `totk.exe` as `spr-recomp.exe`. The "Action" column and the game-specific
 > examples (mouse camera, scripted input) describe TotK or Bananza; in Raiders the buttons do what the game assigns.
 
 ## Aiming up and down in Splatoon Raiders
@@ -98,7 +98,7 @@ The game loads `romfs-patches-pc` in place of `romfs-patches`, as it does for th
 - prompts in text use the pictogram font `font/SpPictogram.bffnt` of each `Font/Font*.Nin_Ounce_NVN2.bfarc.zs`: U+E301 to U+E312 (A B X Y, Plus, Minus, L R ZL ZR, the two sticks, the d-pad and its four directions; U+E300 is empty). Its sheets are stored bottom row first, each picture upside down. Each glyph keeps its widths, and the icon fills the box of the game's own picture.
 - the menus' key guides use the textures `KeyGuide_00` to `_07`, `_15`, `_16` and `CrossKey_00` of the layout archives, in ASTC 4x4, 5x4 or 6x6. The tool encodes them itself (one partition, 4 x 4 weights), so the setup needs no ASTC encoder.
 
-Prompts drawn from other pictures (the sticks' tutorial images, the blank L/R/ZL/ZR caps that carry a text pane, Home and Capture) keep the Switch icons. The setup passes the install's `dkb.ini` as `--binds`, so the prompts show the first key of each `bind_` line. After a binding changes (the Controls tab, or `dkb.ini` before a start), the game draws them again in the background, at low priority, with the command the setup wrote to `pc-prompts-redraw.txt` (`runtime/romfs.c`, `romfs_prompts_follow`): about 15 seconds and 450 MB of memory, as the largest layout archive is decompressed whole. They change at the next start, like the Xbox ones; the menu says so under the layout. Nothing runs with another layout. Without the folder the menu says the files are missing. In a source build, `.venv-py314\Scripts\python tools\raiders_pc_prompts.py --romfs <romfs> --out <install>\romfs-patches-pc` writes it.
+Prompts drawn from other pictures (the sticks' tutorial images, the blank L/R/ZL/ZR caps that carry a text pane, Home and Capture) keep the Switch icons. The setup passes the install's `spr.ini` as `--binds`, so the prompts show the first key of each `bind_` line. After a binding changes (the Controls tab, or `dkb.ini` before a start), the game draws them again in the background, at low priority, with the command the setup wrote to `pc-prompts-redraw.txt` (`runtime/romfs.c`, `romfs_prompts_follow`): about 15 seconds and 450 MB of memory, as the largest layout archive is decompressed whole. They change at the next start, like the Xbox ones; the menu says so under the layout. Nothing runs with another layout. Without the folder the menu says the files are missing. In a source build, `.venv-py314\Scripts\python tools\raiders_pc_prompts.py --romfs <romfs> --out <install>\romfs-patches-pc` writes it.
 
 ## PlayStation button prompts
 

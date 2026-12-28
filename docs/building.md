@@ -91,7 +91,7 @@ extracted dump. From the repository root, in PowerShell:
    .\spr-recomp.exe --boot
    ```
 
-Settings live in `dkb.ini` next to the executable (the in-game menu writes it); saves go to `build\profile-raiders`.
+Settings live in `spr.ini` next to the executable (the in-game menu writes it); saves go to `build\profile-raiders`.
 The current state of the game is in [raiders-plan.md](raiders-plan.md).
 
 ## Other systems
