@@ -814,6 +814,8 @@ def main(argv=None):
               check_updates=not update.disabled(args.no_update_check))
     if args.package:
         app.vars['package'].set(str(args.package))
+    if os.environ.get('SPR_SETUP_DEST'):   # started by the game's own updater (runtime/updater.c) for its folder
+        app.vars['dest'].set(os.path.normpath(os.environ['SPR_SETUP_DEST']))
     root.mainloop()
     return 0
 

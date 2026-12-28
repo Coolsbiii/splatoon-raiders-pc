@@ -424,6 +424,12 @@ void plat_mem_walk(void (*fn)(uint64_t base, uint64_t size, int kind, void *arg)
 // other hosts return 0.
 uint64_t plat_mem_resident(uint64_t base, uint64_t size);
 
+// ---- programs run for their effect (updater.c). argv ends with NULL; argv[0] is a path, or outside Windows a name searched
+// in PATH; no argument may hold a quote. dir: the folder it runs in. Its output is discarded and it opens no console.
+int plat_run(const char *const *argv, const char *dir);   // waits; the exit code, -1 when it could not start
+// Starts it and goes on, with name=value added to its environment; it outlives this process. 1 on success.
+int plat_launch(const char *const *argv, const char *dir, const char *name, const char *value);
+
 // ---- child processes: a program with stdin and stdout piped to us (stderr discarded), no console window.
 typedef struct PlatChild PlatChild;
 // Starts "exe" followed by arg (arg may be NULL). NULL on failure; *err (may be NULL) gets the OS error code.

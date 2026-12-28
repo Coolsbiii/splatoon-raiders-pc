@@ -42,8 +42,10 @@ extern "C" {
 #include "sysinfo.h"
 #include "ui/menu.h"
 #include "ui_text.h"
+#include "updater.h"
 // host.h and vk.h pull in cpu.h, which is C only: the functions the menu needs from them, as declared there.
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+uint64_t kern_now_ns(void);
 void vk_queue_lock(void);
 void vk_queue_unlock(void);
 int res_sizes(unsigned out[2], unsigned scene[2]);
@@ -89,6 +91,7 @@ static int change_open(int want) {
         g_open.store(open);
         g_reset.store(1);
         input_menu(open);
+        if (open) updater_menu_opened();
         rt_log("menu: %s", open ? "open" : "closed");
     }
     plat_mutex_unlock(&open_lock);
@@ -899,6 +902,19 @@ static const char *pad_layout_note(void) {
     return note;
 }
 
+// Measures the controller's gyro bias (motion_fusion.c calibrate) and shows how it went.
+static void row_gyro_calibration(void) {
+    if (!input_motion_enabled()) return;
+    int s = motion_calib_state(motion_global(), kern_now_ns());
+    const char *value = s == MOTION_CALIB_RUNNING  ? menu_text(UI_MENU_GYRO_CALIB_RUNNING)
+                        : s == MOTION_CALIB_DONE   ? menu_text(UI_MENU_GYRO_CALIB_DONE)
+                        : s == MOTION_CALIB_FAILED ? menu_text(UI_MENU_GYRO_CALIB_FAILED)
+                                                   : "";
+    if (!opt_button("##gyro_calib", UI_MENU_GYRO_CALIB, UI_MENU_GYRO_CALIB_DESC, value) || s == MOTION_CALIB_RUNNING) return;
+    input_motion_start();   // a game that has not asked for motion yet: nothing reads the sensors before this
+    motion_calibrate(motion_global(), kern_now_ns());
+}
+
 static void tab_controls(float scale) {
     opt_begin("##controls", scale);
     static const UiTextId layout[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO, UI_MENU_PAD_LAYOUT_XBOX,
@@ -906,6 +922,7 @@ static void tab_controls(float scale) {
                                       UI_MENU_PAD_LAYOUT_PS_PROMPTS};
     opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 6, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
     opt_toggle("TOTK_MOTION", UI_MENU_MOTION, UI_MENU_MOTION_DESC);
+    row_gyro_calibration();
     opt_slider("TOTK_RUMBLE_STRENGTH", UI_MENU_RUMBLE_STRENGTH, 0, 300, UI_MENU_RUMBLE_STRENGTH_DESC, 10, "%.0f %%");
     opt_slider("TOTK_RUMBLE_CURVE", UI_MENU_RUMBLE_CURVE, 0.2f, 1.5f, UI_MENU_RUMBLE_CURVE_DESC, 0.05f, "%.2f");
     opt_toggle("TOTK_RUMBLE_TRIGGERS", UI_MENU_RUMBLE_TRIGGERS, UI_MENU_RUMBLE_TRIGGERS_DESC);
@@ -924,8 +941,29 @@ static void tab_controls(float scale) {
     binds_after_page();
 }
 
+// The updater's button, whose value says where it stands, and the switch of the look at start.
+static void row_update(void) {
+    UpdaterStatus u;
+    updater_status(&u);
+    char value[128];
+    switch (u.state) {
+    case UPDATER_CHECKING: snprintf(value, sizeof value, "%s", menu_text(UI_MENU_UPDATE_CHECKING)); break;
+    case UPDATER_CURRENT: snprintf(value, sizeof value, "%s", menu_text(UI_MENU_UPDATE_CURRENT)); break;
+    case UPDATER_AVAILABLE: snprintf(value, sizeof value, menu_text(UI_MENU_UPDATE_AVAILABLE), u.version); break;
+    case UPDATER_DOWNLOADING: snprintf(value, sizeof value, menu_text(UI_MENU_UPDATE_DOWNLOADING), u.percent); break;
+    case UPDATER_UNPACKING: snprintf(value, sizeof value, "%s", menu_text(UI_MENU_UPDATE_UNPACKING)); break;
+    case UPDATER_READY: snprintf(value, sizeof value, menu_text(UI_MENU_UPDATE_READY), u.version); break;
+    case UPDATER_FAILED: snprintf(value, sizeof value, "%s", menu_text(UI_MENU_UPDATE_FAILED)); break;
+    case UPDATER_IDLE: snprintf(value, sizeof value, "%s", menu_text(UI_MENU_UPDATE_IDLE)); break;
+    default: value[0] = 0; opt_disable_next(UI_MENU_UPDATE_OFF);
+    }
+    if (opt_button("##update", UI_MENU_UPDATE, UI_MENU_UPDATE_DESC, value) && updater_press()) gfx_window_request_close();
+    opt_toggle("TOTK_UPDATE_CHECK", UI_MENU_UPDATE_CHECK, UI_MENU_UPDATE_CHECK_DESC);
+}
+
 static void tab_menu(float scale) {
     opt_begin("##menu", scale);
+    if (raiders()) row_update();
     static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU,
                                      UI_MENU_LANGNAME_KO};
     opt_choice("TOTK_MENU_LANG", UI_MENU_MENU_LANG, langs, 4, UI_MENU_MENU_LANG_DESC);
@@ -1186,11 +1224,16 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     ImGui::Begin("##menu", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                         ImGuiWindowFlags_NoSavedSettings);
     // the port version and the game update, right-aligned on the title line: what a bug report needs first
-    char version[96];
-    if (!strcmp(rt_game_target, "raiders"))
-        snprintf(version, sizeof version, "SPR Recomp %s, game %s", rt_port_version, rt_game_display);
-    else
+    char version[160];
+    if (!strcmp(rt_game_target, "raiders")) {
+        int n = snprintf(version, sizeof version, "SPR Recomp %s, game %s", rt_port_version, rt_game_display);
+        UpdaterStatus u;
+        updater_status(&u);
+        if (n > 0 && n < (int)sizeof version && (u.state == UPDATER_AVAILABLE || u.state == UPDATER_READY))
+            snprintf(version + n, sizeof version - (size_t)n, "  (new: %s)", u.version);
+    } else {
         snprintf(version, sizeof version, menu_text(UI_MENU_VERSION), rt_port_version, rt_game_display);
+    }
     if (g_theme == 2) {
         header_raiders(scale, version);
     } else if (g_theme == 1) {

@@ -31,7 +31,10 @@
 // orientation away from the measured down, always the same way, while a hand's own accelerations average out. The
 // correction that pulls the orientation back is therefore also integrated into the bias (Mahony's integral term, gain
 // BIAS_KI), only while the controller turns slowly and reads about 1 G. The rotation around gravity itself (the pan)
-// shows nothing this way; the recentre button resets it.
+// shows nothing this way, and a turn held in the hand cannot be told from a bias there, so the view kept sliding
+// sideways (issue #72). Two things cover it: the player can ask for a measurement (motion_calibrate, the menu's
+// "Calibrate gyro": CALIB_S of samples averaged, which takes a hand's tremor out, refused when the controller moved), and
+// a bias measured that way or at rest is handed to the caller (motion_bias_take), which keeps it for the next start.
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,6 +57,12 @@ struct MotionFusion {
     double bias[3], gmean[3], amean[3], still_s;   // gyro bias in rad/s, the means rest is judged by, time held still
     double gfast[3], afast[3];   // the 20 ms means
     int means, bias_logged;
+    int calib;                   // MOTION_CALIB_*
+    uint64_t calib_ns;           // when the measurement was asked for
+    double calib_s, calib_sum[3], calib_sq[3];
+    int calib_n;
+    double saved[3];             // the bias last handed out or set
+    int fresh;                   // ... and motion_bias_take has not returned it yet
 };
 
 MotionFusion *motion_new(void) {
@@ -136,6 +145,39 @@ static void integrate(double R[3][3], const double gyro[3], const double acc[3],
     orthonormalize(R);
 }
 
+static void bias_fresh(MotionFusion *m) {
+    memcpy(m->saved, m->bias, sizeof m->saved);
+    m->fresh = 1;
+}
+
+// One raw sample of the measurement the player asked for.
+#define CALIB_SKIP_S 0.5     // the button press itself still shakes the controller
+#define CALIB_S 2.0
+#define CALIB_SPREAD 0.04    // rad/s, standard deviation of an axis: more is a movement, a hand's tremor stays below
+#define CALIB_TIMEOUT_NS 6000000000ull
+static void calibrate(MotionFusion *m, const double gyro[3], double dt) {
+    m->calib_s += dt;
+    if (m->calib_s < CALIB_SKIP_S) return;
+    m->calib_n++;
+    for (int i = 0; i < 3; i++) m->calib_sum[i] += gyro[i], m->calib_sq[i] += gyro[i] * gyro[i];
+    if (m->calib_s < CALIB_SKIP_S + CALIB_S) return;
+    double mean[3];
+    int ok = 1;
+    for (int i = 0; i < 3; i++) {
+        mean[i] = m->calib_sum[i] / m->calib_n;
+        ok &= m->calib_sq[i] / m->calib_n - mean[i] * mean[i] < CALIB_SPREAD * CALIB_SPREAD && fabs(mean[i]) < BIAS_MAX;
+    }
+    m->calib = ok ? MOTION_CALIB_DONE : MOTION_CALIB_FAILED;
+    if (!ok) {
+        rt_log("motion: gyro calibration refused, the controller moved");
+        return;
+    }
+    memcpy(m->bias, mean, sizeof m->bias);
+    bias_fresh(m);
+    rt_log("motion: gyro calibrated, bias %.2f %.2f %.2f degrees/s", mean[0] * 180 / M_PI, mean[1] * 180 / M_PI,
+           mean[2] * 180 / M_PI);
+}
+
 // Learns the bias while the controller rests (see the top of the file) and writes the rate without it to out.
 static void zero_drift(MotionFusion *m, const double acc[3], const double gyro[3], double dt, double out[3]) {
     enum { STILL_S = 1 };
@@ -167,6 +209,12 @@ static void zero_drift(MotionFusion *m, const double acc[3], const double gyro[3
                    "samples, as the Switch does", m->bias[0] * 180 / M_PI, m->bias[1] * 180 / M_PI,
                    m->bias[2] * 180 / M_PI);
         }
+        if (m->still_s >= STILL_S + 3)   // settled: worth keeping when it differs by over 0.1 degrees/s
+            for (int i = 0; i < 3; i++)
+                if (fabs(m->bias[i] - m->saved[i]) > 0.002) {
+                    bias_fresh(m);
+                    break;
+                }
     }
     for (int i = 0; i < 3; i++) out[i] = gyro[i] - m->bias[i];
 }
@@ -174,8 +222,43 @@ static void zero_drift(MotionFusion *m, const double acc[3], const double gyro[3
 void motion_bias_reset(MotionFusion *m) {
     plat_mutex_lock(&m->lock);
     memset(m->bias, 0, sizeof m->bias);
-    m->means = 0, m->still_s = 0, m->bias_logged = 0;
+    memset(m->saved, 0, sizeof m->saved);
+    m->means = 0, m->still_s = 0, m->bias_logged = 0, m->fresh = 0, m->calib = MOTION_CALIB_NONE;
     plat_mutex_unlock(&m->lock);
+}
+
+void motion_bias_set(MotionFusion *m, const double bias[3]) {
+    plat_mutex_lock(&m->lock);
+    for (int i = 0; i < 3; i++) m->saved[i] = m->bias[i] = fmax(-BIAS_MAX, fmin(BIAS_MAX, bias[i]));
+    m->fresh = 0;
+    plat_mutex_unlock(&m->lock);
+}
+
+int motion_bias_take(MotionFusion *m, double bias[3]) {
+    plat_mutex_lock(&m->lock);
+    int fresh = m->fresh;
+    m->fresh = 0;
+    if (fresh) memcpy(bias, m->saved, sizeof m->saved);
+    plat_mutex_unlock(&m->lock);
+    return fresh;
+}
+
+void motion_calibrate(MotionFusion *m, uint64_t now) {
+    plat_mutex_lock(&m->lock);
+    m->calib = MOTION_CALIB_RUNNING, m->calib_ns = now, m->calib_s = 0, m->calib_n = 0;
+    memset(m->calib_sum, 0, sizeof m->calib_sum);
+    memset(m->calib_sq, 0, sizeof m->calib_sq);
+    plat_mutex_unlock(&m->lock);
+}
+
+int motion_calib_state(MotionFusion *m, uint64_t now) {
+    plat_mutex_lock(&m->lock);
+    // no samples: no controller, or one without a gyro
+    if (m->calib == MOTION_CALIB_RUNNING && now > m->calib_ns && now - m->calib_ns > CALIB_TIMEOUT_NS)
+        m->calib = MOTION_CALIB_FAILED;
+    int s = m->calib;
+    plat_mutex_unlock(&m->lock);
+    return s;
 }
 
 void motion_feed(MotionFusion *m, const double acc[3], const double raw_gyro[3], uint64_t now) {
@@ -184,6 +267,7 @@ void motion_feed(MotionFusion *m, const double acc[3], const double raw_gyro[3],
     if (dt > 0.05) dt = 0.004;   // a gap (no controller, sensors were off): no integration across it
     m->last_ns = now;
     double gyro[3];
+    if (m->calib == MOTION_CALIB_RUNNING) calibrate(m, raw_gyro, dt);
     zero_drift(m, acc, raw_gyro, dt, gyro);
     if (m->restart) {
         align_to(m->R, acc);

@@ -36,6 +36,13 @@ neural-network upscaler is stood in for by FSR 1 EASU.
 or 3840 x 1600) or 32:9 (3072 x 864 or 3840 x 1080) with the camera's view widened; the HUD keeps its 16:9 layout in the middle. Docked mode only. The F1 menu
 is in English, Russian and Korean.
 
+**The camera slides by itself.** That is the drift of your controller's gyro. Keep the controller still, in the hand or on a
+table, and choose **Calibrate gyro** in the F1 menu's Controls tab; the result is kept for the next start
+([docs/controls.md](docs/controls.md)).
+
+**Below 60 fps** the game slows down, because it runs one step of itself per picture. *Game speed below 60 FPS* (F1 menu, Game tab,
+after a restart, **experimental**, off by default) keeps its normal speed.
+
 **Game versions.** Update 65536 is the only version SPR Recomp is developed and tested on. The setup also builds the base
 game (1.0.0) and later updates, but that support is **experimental**: it is not certain that they build, start or play
 correctly. The setup says so with a warning when it sees another version. Report problems on another version only after
@@ -66,7 +73,7 @@ Instructions for obtaining game files are not provided.
 - Windows 10 or 11, or Linux (SteamOS included) with glibc 2.34 or later, on an x86-64 CPU with AVX2 (a CPU
   with SSE4.2 but no AVX2 works too, more slowly: setup compiles the game for it). Linux is
   **experimental** (see [Linux](#linux)); macOS is not supported.
-- A GPU with Vulkan 1.3 and a current driver. Tested on NVIDIA only; see [AMD graphics cards](#amd-graphics-cards).
+- A GPU with Vulkan 1.3 and a current driver. The maintainer tests on NVIDIA only; see [AMD graphics cards](#amd-graphics-cards).
 - 16 GB of RAM plus a large page file (the process commits about 11 GB); 32 GB is comfortable.
 - About 6 GB free for the build, besides the dump.
 - Your own dump of *Splatoon Raiders* update 65536, as a `.nup` file or as extracted ExeFS and RomFS folders. No keys are
@@ -76,8 +83,8 @@ Instructions for obtaining game files are not provided.
 
 ### AMD graphics cards
 
-Whether SPR Recomp runs on AMD (Radeon) GPUs is **unknown**. Every test so far was on an NVIDIA RTX 3050, and the
-maintainer has no machine with an AMD GPU to test on for now. The renderer only uses standard Vulkan, so it may work,
+SPR Recomp runs on some AMD (Radeon) GPUs and has open problems on others. The maintainer tests on an NVIDIA RTX 3050 and
+has no machine with an AMD GPU for now, so what is known about AMD comes from players and forks. The renderer only uses standard Vulkan,
 but the upstream projects saw AMD-specific problems (DKB Recomp had a device loss on AMD only), and some workarounds in
 this code are tuned for NVIDIA's driver.
 
@@ -91,6 +98,10 @@ presents in relaxed FIFO where AMD's driver has no mailbox mode (a frame that mi
 frame rate), and the recorder thread fences its commands before handing them over. All these fixes are
 **experimental**: they were checked on NVIDIA only, so they are not a guarantee that every AMD problem is solved.
 
+Version 0.4.0 takes two more from [VitrelArc's fork](https://github.com/VitrelArc/SPR-Recomp-Vitrel), which is played on
+an RX 9070 XT: no more white streaks on the distant sea, and much faster fog in raids. Still open: a green picture on
+RX 580 cards (issue #65), black blocks on an RX 6650 XT (issue #77) and crashes (issues #28, #56, #64 and #80).
+
 If you have an AMD card, a report is very welcome either way: open an
 [issue](https://github.com/Elie-0066/SPR-Recomp-Project/issues) with your GPU, driver version, how far the game got
 and the log (`logs\dkb.log`), even if everything works.
@@ -101,6 +112,18 @@ Download `SPR-Setup-<version>-windows.zip` from the [latest release](https://git
 folder and run `SPR-Setup.exe`. It needs nothing else installed: the compiler, Python and the shader translator are in
 the zip. The first install recompiles the whole game on your PC and takes about 30 minutes on a 6-core CPU (lifting,
 then compiling about 280 MB of generated C, then preparing the shaders); later starts are immediate.
+
+### Update
+
+Press **F1** in the game, open the **Menu** tab and choose **Update SPR Recomp**. It looks for a new version, downloads
+its setup and checks it; press the row again to close the game and start the setup, then press **Install** there. The
+setup uses your install folder and your dump again, so keep the dump where it was, and it keeps your saves and settings.
+This is there from the first release after 0.4.0 on: to get to that one, download the setup from the
+[latest release](https://github.com/Elie-0066/SPR-Recomp-Project/releases/latest) once more, run it and choose the same
+folder. If you installed with RecompLauncher, update there.
+
+The game asks GitHub for the newest version when you open the menu. Turn **Look for updates** off in the same tab if you
+do not want that ([details](docs/installer.md#updating-from-the-game)).
 
 ### Linux
 

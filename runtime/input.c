@@ -1123,12 +1123,43 @@ static SDL_Gamepad *motion_source(void) {
     return motion_extra ? motion_extra : pad_on ? pad : NULL;
 }
 
+// The gyro bias kept between runs (gyro_bias in the settings file): its three rates in rad/s and the controller it
+// belongs to. That is the USB ids plus a hash of the serial, which tells two pads of a model apart without writing the
+// serial (often a Bluetooth address) into a file players attach to reports. Steam corrects the motion it passes on, so a
+// pad seen through Steam counts as another one.
+static char bias_pad[48];   // the motion thread's: the controller whose samples it feeds
+
+static void bias_load(SDL_Gamepad *src) {
+    const char *serial = SDL_GetGamepadSerial(src);
+    uint32_t h = 2166136261u;   // FNV-1a
+    for (const char *c = serial ? serial : ""; *c; c++) h = (h ^ (uint8_t)*c) * 16777619u;
+    snprintf(bias_pad, sizeof bias_pad, "%04x:%04x:%08x%s", SDL_GetGamepadVendor(src), SDL_GetGamepadProduct(src), h,
+             steam_virtual(src) || steam_hidden_id(SDL_GetGamepadID(src)) ? ":steam" : "");
+    const char *kept = cfg_get("TOTK_GYRO_BIAS");
+    double b[3];
+    char id[48];
+    if (!kept || sscanf(kept, "%lf %lf %lf %47s", &b[0], &b[1], &b[2], id) != 4 || strcmp(id, bias_pad) ||
+        !isfinite(b[0]) || !isfinite(b[1]) || !isfinite(b[2])) return;
+    motion_bias_set(motion_global(), b);
+    rt_log("input: the gyro bias measured earlier for this controller is used");
+}
+
+static void bias_keep(void) {
+    double b[3];
+    if (!motion_bias_take(motion_global(), b)) return;
+    char v[128];
+    snprintf(v, sizeof v, "%.5f %.5f %.5f %s", b[0], b[1], b[2], bias_pad);
+    cfg_set("TOTK_GYRO_BIAS", v);
+    cfg_save();
+}
+
 // Under lock: (re)enable the sensors when the motion source changed; 1 if it has both and they are on.
 static int sensors_ready(SDL_Gamepad *src) {
     SDL_JoystickID id = SDL_GetGamepadID(src);
     if (id == sensor_pad) return sensor_ok;
     sensor_pad = id;
     motion_bias_reset(motion_global());   // the bias is the old controller's
+    bias_load(src);
     // Nothing drains the SDL event queue: no event per sample (the data still updates, SDL_SendJoystickSensor)
     SDL_SetEventEnabled(SDL_EVENT_GAMEPAD_SENSOR_UPDATE, false);
     sensor_ok = has_motion(src) && SDL_SetGamepadSensorEnabled(src, SDL_SENSOR_GYRO, true) &&
@@ -1196,6 +1227,7 @@ static void motion_main(void *arg) {
         double acc[3], gyro[3];
         input_motion_axes(a, g, acc, gyro);
         motion_feed(motion_global(), acc, gyro, kern_now_ns());
+        bias_keep();
     }
 }
 

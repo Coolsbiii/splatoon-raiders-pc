@@ -104,3 +104,9 @@ void motion_feed(MotionFusion *m, const double acc_g[3], const double gyro_rad_s
 int motion_read(MotionFusion *m, MotionState *out, int max, uint64_t now_ns);   // newest first; 0 = none in 200 ms
 void motion_restart(MotionFusion *m);   // angle and direction start over at the next sample
 void motion_bias_reset(MotionFusion *m);   // another controller: the gyro bias learnt at rest is forgotten
+void motion_bias_set(MotionFusion *m, const double bias[3]);   // rad/s: the bias kept from an earlier run
+int motion_bias_take(MotionFusion *m, double bias[3]);   // 1 once for each bias newly measured, to keep for the next run
+// Measures the bias from the next 2.5 s of samples, the controller held still. The state is any thread's to read.
+enum { MOTION_CALIB_NONE, MOTION_CALIB_RUNNING, MOTION_CALIB_DONE, MOTION_CALIB_FAILED };
+void motion_calibrate(MotionFusion *m, uint64_t now_ns);
+int motion_calib_state(MotionFusion *m, uint64_t now_ns);

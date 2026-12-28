@@ -134,6 +134,43 @@ int main(void) {
     printf("tilting without a bias: learnt %.5f rad/s\n", q->bias[0]);
     fails += fabs(q->bias[0]) >= 0.004;
 
+    // The measurement the player asks for, in a trembling hand: it finds the bias about z, which nothing else does
+    // without rest, and hands it out once. One made while the controller turns is refused and changes nothing.
+    MotionFusion *c = motion_new();
+    double kept[3] = {0};
+    motion_calibrate(c, t);
+    for (int i = 0; i < 700; i++) {
+        double g[3];
+        for (int k = 0; k < 3; k++) g[k] = bias[k] + 0.05 * (2.0 * rand() / RAND_MAX - 1);
+        motion_feed(c, down, g, t += 4000000);
+    }
+    int state = motion_calib_state(c, t), took = motion_bias_take(c, kept), again = motion_bias_take(c, kept);
+    printf("calibrated in the hand: bias %.5f rad/s of 0.03\n", kept[2]);
+    fails += state != MOTION_CALIB_DONE || took != 1 || again != 0 || fabs(kept[2] - 0.03) >= 0.004;
+    motion_calibrate(c, t);
+    for (int i = 0; i < 700; i++) {
+        double g[3] = {0, 0, sin(i * 0.01)};
+        motion_feed(c, down, g, t += 4000000);
+    }
+    fails += motion_calib_state(c, t) != MOTION_CALIB_FAILED || motion_bias_take(c, kept) || fabs(c->bias[2] - 0.03) >= 0.004;
+    motion_calibrate(c, t);   // no samples come
+    fails += motion_calib_state(c, t + 1000000000) != MOTION_CALIB_RUNNING ||
+             motion_calib_state(c, t + 7000000000) != MOTION_CALIB_FAILED;
+    // The next run starts with the kept bias: no drift from the first second on, in the hand too.
+    MotionFusion *n = motion_new();
+    motion_bias_set(n, bias);
+    feed(n, bias, 1);
+    double n0 = angle_z(n);
+    feed(n, bias, 200);
+    fails += fabs(angle_z(n) - n0) >= 0.0001 || motion_bias_take(n, kept);
+    // The bias learnt at rest is handed out too, once.
+    MotionFusion *r = motion_new();
+    feed(r, bias, 2500);
+    fails += motion_bias_take(r, kept) != 1 || fabs(kept[2] - 0.03) >= 0.003;
+    int more = 0;
+    for (int i = 0; i < 10; i++) feed(r, bias, 250), more += motion_bias_take(r, kept);
+    fails += more > 1;   // at most once more, when it has settled further
+
     // Another controller: the bias is forgotten.
     motion_bias_reset(m);
     fails += m->bias[2] != 0;

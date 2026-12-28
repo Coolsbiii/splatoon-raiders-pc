@@ -102,6 +102,26 @@ inputs (`installer/runner.py`); a step with the recorded key and intact output i
 rule. Recorded source and tool paths are reused; keep the source folders available until setup completes. `--verify`
 also hashes kept output. `--temp` selects a workspace base, kept apart from the destination and sources.
 
+## Updating from the game
+
+F1 > Menu > *Update SPR Recomp* (`runtime/updater.c`) finds a newer release and starts its setup, on Windows and Linux.
+The row is greyed out in a copy the setup did not make (no `spr-install.json` beside the executable).
+
+- The first time the menu opens in a run, it asks GitHub's API for this repository's latest release, unless
+  `update_check = 0`. It downloads nothing before the row is pressed. Drafts and pre-releases are ignored.
+- A press downloads the release's setup for the system with the system's `curl`, into `SPR-Recomp-update` beside the
+  install folder (never inside it: the setup refuses a destination that holds it). The file must have the size and the
+  SHA-256 GitHub gives for it, and come from this repository's releases; otherwise it is deleted. On Windows the
+  system's `tar` unpacks the zip.
+- Once it says *Install*, a second press closes the game and starts the setup with `SPR_SETUP_DEST` set to the install
+  folder, which `installer/gui.py` fills in. The player presses Install; the recorded sources are used again, so the
+  dump must still be where it was. Saves and settings are kept.
+- `SPR-Recomp-update` stays, because the setup's work folder in it makes the next steps faster. It can be deleted once
+  the setup is done, and the next update empties it. A folder of that name without the updater's marker file is never
+  touched.
+- An install made by RecompLauncher is better updated there: the launcher does not learn of an update made this way.
+- Problems are in the log, on lines that start with `update:`.
+
 ## Command line and window
 
 - stdout: one JSON event per line, types `start`, `plan`, `step` (started, done, skipped), `progress` (step, phase,
