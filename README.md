@@ -93,7 +93,7 @@ frame rate), and the recorder thread fences its commands before handing them ove
 
 If you have an AMD card, a report is very welcome either way: open an
 [issue](https://github.com/Elie-0066/SPR-Recomp-Project/issues) with your GPU, driver version, how far the game got
-and the log (`logs\dkb.log`), even if everything works.
+and the log (`logs\spr.log`), even if everything works.
 
 ## Install
 
@@ -142,7 +142,7 @@ Running, settings and logs are covered in [docs/dkb-testing.md](docs/dkb-testing
 ## Reporting problems and contributing
 
 Bugs go to the [issue tracker](https://github.com/Elie-0066/SPR-Recomp-Project/issues), with the template that fits: the commit you built, your GPU, driver and
-Windows version, the log (`logs\dkb.log` next to `spr-recomp.exe`) and the steps to reproduce. Never attach game files,
+Windows version, the log (`logs\spr.log` next to `spr-recomp.exe`) and the steps to reproduce. Never attach game files,
 keys, builds, shader caches or screenshots of the game. Issues about Raiders do not belong on the DKB Recomp or TotK
 Recomp trackers.
 

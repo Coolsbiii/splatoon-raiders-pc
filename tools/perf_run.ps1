@@ -13,7 +13,7 @@
 
 .PARAMETER Exe
   dkb.exe to run, relative to the repo root (default build\dkb100\dkb.exe, where docs/dkb-testing.md builds it). Its folder's runtime files (exe, DLLs, *.bin, dkb.ini or totk.ini) are copied into
-  the bundle's bin\ folder and the copy runs, so the game's logs land in bin\logs\dkb.log (bin\logs\totk.log for a TotK build) and the source folder is
+  the bundle's bin\ folder and the copy runs, so the game's logs land in bin\logs\spr.log (bin\logs\totk.log for a TotK build) and the source folder is
   not written to.
 
 .PARAMETER Exefs
@@ -142,7 +142,7 @@ if ($Visit -eq 'first') {
 
 # The runtime copy. The game writes its log beside the exe unless its stderr is a disk file (runtime/main.c log_open),
 # and the harness used to redirect stderr to a file, which turned the log off. Running a copy keeps stderr on the
-# console and the log in bin\logs\dkb.log, and leaves the source folder (its logs, caches, dkb.ini) untouched.
+# console and the log in bin\logs\spr.log, and leaves the source folder (its logs, caches, dkb.ini) untouched.
 New-Item -ItemType Directory -Path $binDir | Out-Null
 $runtimeFiles = Get-ChildItem -LiteralPath $srcFolder -File | Where-Object { $_.Name -eq 'dkb.exe' -or $_.Extension -in '.dll', '.bin' -or $_.Name -in 'dkb.ini', 'totk.ini' }
 foreach ($f in $runtimeFiles) { Copy-Item -LiteralPath $f.FullName -Destination $binDir }
