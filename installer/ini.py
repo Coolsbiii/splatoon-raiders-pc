@@ -65,7 +65,8 @@ def write(dest, lang, example=None, name='totk.ini', fallback=None):
     path = Path(dest) / name
     old = Path(dest) / fallback if fallback else None
     if path.is_file() or (old and old.is_file()):
-        text = (path if path.is_file() else old).read_text(encoding='utf-8-sig')
+        # surrogateescape keeps the bytes of a file saved in a Windows code page, which the game reads too
+        text = (path if path.is_file() else old).read_text(encoding='utf-8-sig', errors='surrogateescape')
     elif example and Path(example).is_file():
         text = Path(example).read_text(encoding='utf-8')
     else:
@@ -74,6 +75,6 @@ def write(dest, lang, example=None, name='totk.ini', fallback=None):
     if path.is_file() and new == text:
         return path
     tmp = path.with_name(name + '.tmp')
-    tmp.write_text(new, encoding='utf-8', newline='\n')
+    tmp.write_text(new, encoding='utf-8', newline='\n', errors='surrogateescape')
     os.replace(tmp, path)
     return path
