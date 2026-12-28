@@ -54,4 +54,4 @@ body:
     id: log
     attributes:
       label: Log
-      description: Attach logs\dkb.log from the folder of spr-recomp.exe, if the game started.
+      description: Attach logs\spr.log (logs\dkb.log up to version 0.4.0) from the folder of spr-recomp.exe, if the game started.

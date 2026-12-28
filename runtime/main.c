@@ -110,10 +110,17 @@ static int log_same_path(const char *a, const char *b) {
     }
 }
 
+// The name of the log files and of the --version line, and the game's own name.
+static int raiders_build(void) { return !strcmp(rt_game_target, "raiders"); }
+static const char *port_name(void) { return rt_game_version ? "totk" : raiders_build() ? "spr" : "dkb"; }
+static const char *game_name(void) {
+    return rt_game_version ? "Tears of the Kingdom" : raiders_build() ? "Splatoon Raiders" : "Donkey Kong Bananza";
+}
+
 // Opens the log file for a game run (game = 1) and writes the buffered lines to it; anything else drops them. Runs on
 // the main thread before the boot starts other threads. A run whose stderr already goes to a file writes the log file
 // too: a launcher such as RecompLauncher can capture stderr into a file of its own, and the players of #49 then found
-// no logs\dkb.log to attach. The one exception is a stderr file that is one of the log files themselves (run_game.py
+// no log file to attach. The one exception is a stderr file that is one of the log files themselves (run_game.py
 // --log pointed at it), which the rotation below would move away and the appends would write twice.
 static void log_open(int game) {
     char dir[PLAT_PATH_MAX * 3], from[PLAT_PATH_MAX * 3 + 16], to[PLAT_PATH_MAX * 3 + 16];
@@ -124,7 +131,7 @@ static void log_open(int game) {
         char *f = strrchr(dir, '/');
         if (f > cut) cut = f;
     }
-    const char *base = rt_game_version ? "totk" : "dkb";   // Bananza logs to dkb.log, TotK to totk.log
+    const char *base = port_name();   // totk.log, dkb.log or spr.log
     if (cut && (size_t)(cut - dir) + sizeof "/logs" <= sizeof dir) {
         strcpy(cut, "/logs");
         if (plat_stderr_path(err, sizeof err))
@@ -136,6 +143,14 @@ static void log_open(int game) {
     }
     if (cut) {
         plat_file_mkdir_p(dir);
+        // Raiders logged to dkb.log up to 0.4.0. Rename those logs, or a player attaches an old dkb.log to a report.
+        for (int i = 0; i < LOG_KEEP && raiders_build(); i++) {
+            char number[8] = "";
+            if (i) snprintf(number, sizeof number, ".%d", i);
+            snprintf(from, sizeof from, "%s/dkb%s.log", dir, number);
+            snprintf(to, sizeof to, "%s/spr%s.log", dir, number);
+            if (plat_file_exists(from) && !plat_file_exists(to)) plat_file_replace(from, to);
+        }
         for (int i = LOG_KEEP - 1; i > 0; i--) {   // totk.3.log -> totk.4.log, ..., totk.log -> totk.1.log
             if (i > 1) snprintf(from, sizeof from, "%s/%s.%d.log", dir, base, i - 1);
             else snprintf(from, sizeof from, "%s/%s.log", dir, base);
@@ -154,7 +169,7 @@ static void log_open(int game) {
     plat_append_write(g_log_file, g_log_early, n);
     g_log_bytes = n;
     __atomic_store_n(&g_log_state, LOG_FILE, __ATOMIC_RELEASE);
-    rt_log("version: %s (%s %s)", rt_port_version, rt_game_version ? "TotK" : "Bananza", rt_game_display);
+    rt_log("version: %s (%s %s)", rt_port_version, game_name(), rt_game_display);
     rt_log("log: %s", g_log_path);
 }
 
@@ -596,8 +611,7 @@ int main(int argc, char **argv) {
         } else if (!strcmp(argv[i], "--version")) {
             // The port version (VERSION, plus the commit of a checkout) and the game it was built for, so a report says
             // which build it came from.
-            printf("%s %s (%s %s)\n", rt_game_version ? "totk" : "dkb", rt_port_version,
-                   rt_game_version ? "Tears of the Kingdom" : "Donkey Kong Bananza", rt_game_display);
+            printf("%s %s (%s %s)\n", port_name(), rt_port_version, game_name(), rt_game_display);
             return 0;
         } else if (!strcmp(argv[i], "--shot")) {
             if (++i == argc) return usage(argv[0]);
@@ -611,7 +625,7 @@ int main(int argc, char **argv) {
     if (cfg.shot && !cfg.seconds) return usage(argv[0]);
     if (cfg.seconds && mode) return usage(argv[0]);
     // --boot is a game run too: RecompLauncher (recomplauncher.json) and the bug-report steps of the release notes start
-    // the game with it, and the players of #49 found no logs\dkb.log to attach.
+    // the game with it, and the players of #49 found no log file to attach.
     log_open(!mode || !strcmp(mode, "--boot"));
     if (!mode) {
         cfg.boot = cfg.seconds > 0;   // --seconds starts the game like --boot, with its checkpoints

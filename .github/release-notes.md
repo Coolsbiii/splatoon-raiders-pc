@@ -47,7 +47,7 @@ Close the window or the terminal between two tries so a setting does not stay on
 
 **AMD on Linux (Mesa RADV) with streaks or white haze:** the vertex copy is off there, because Mesa may read those vertices correctly. Please try `TOTK_VERTEX_REPACK=1` and say whether the streaks go.
 
-**What to look for in `logs/dkb.log`** (useful to say in the report, and to check that a fix is on):
+**What to look for in `logs/spr.log`** (useful to say in the report, and to check that a fix is on):
 
 - `vk: vertex data with misaligned fetches is repacked: on` - the vertex fix is on. Lines `vk: vertex stream ... repacked to ...` follow when the game draws such vertices (the first zone): if they show and the streaks stay, say so.
 - `vk: BC render target level ... goes back through a buffer` - the crash fix was used.
@@ -63,7 +63,7 @@ Close the window or the terminal between two tries so a setting does not stay on
    - Windows (PowerShell): `$env:TOTK_CRUMB_BIND="1"; $env:TOTK_TRACE="perf"; .\spr-recomp.exe --boot`
    - Linux: `TOTK_CRUMB_BIND=1 TOTK_TRACE=perf ./spr-recomp --boot`
 
-   Attach `logs/dkb.log` (drag the file into the comment; do not paste it), and `dkb.1.log` if you started the game again since.
+   Attach `logs/spr.log` (drag the file into the comment; do not paste it), and `spr.1.log` if you started the game again since.
 3. **A screenshot** of the glitch, and where it shows (title, hub, which zone).
 4. **Which of the settings above change it** (same, gone or different, with a screenshot if different). For graphics glitches, `TOTK_NAN_GUARD=mark`, `TOTK_FEEDBACK_SNAP=0`, `TOTK_VEC_INDEX_FIX=0` and `TOTK_DEMOTE=0` are still useful to try one at a time.
 5. **If you can, a frame dump** of a frame with the glitch on screen: `TOTK_DUMP=7200` for a glitch about 2 minutes after starting (the game counts about 60 frames a second). Zip the `dump` folder written next to the game and attach it, or a link to it.
@@ -105,7 +105,7 @@ On Linux the build needs the same RAM and disk space, and a Vulkan 1.3 driver (M
 
 Open an issue on https://github.com/Elie-0066/SPR-Recomp-Project/issues with the log, your GPU and driver, your system (Windows version, or Linux distribution and kernel), the SPR Recomp version and what you did before it failed. **Never share generated files, keys, builds or game files.**
 
-The log is `logs/dkb.log` in the install folder, next to `spr-recomp.exe` (Windows) or `spr-recomp` (Linux); the four runs before it are `dkb.1.log` to `dkb.4.log`. With RecompLauncher, the install folder is the `game` folder inside the launcher's install folder. The setup's own log is in its work folder, shown at the end of the setup window.
+The log is `logs/spr.log` in the install folder, next to `spr-recomp.exe` (Windows) or `spr-recomp` (Linux); the four runs before it are `spr.1.log` to `spr.4.log`. With RecompLauncher, the install folder is the `game` folder inside the launcher's install folder. The setup's own log is in its work folder, shown at the end of the setup window.
 
 **A more detailed log.** For a slowdown, stutter or low frame rate, start the game with the performance trace on. It adds a line every 60 frames with the frame time, what held the frame back and the GPU time:
 
@@ -119,8 +119,8 @@ The log is `logs/dkb.log` in the install folder, next to `spr-recomp.exe` (Windo
 - Windows (PowerShell, in the install folder): `$env:TOTK_CRUMB_BIND="1"; $env:TOTK_TRACE="perf"; .\spr-recomp.exe --boot`
 - Linux (terminal, in the install folder): `TOTK_CRUMB_BIND=1 TOTK_TRACE=perf ./spr-recomp --boot`
 
-The game runs a little slower this way. Play until the crash or the glitch, then attach `logs/dkb.log` (and `dkb.1.log` if you started it again since) with a screenshot of the glitch, your GPU and driver version.
+The game runs a little slower this way. Play until the crash or the glitch, then attach `logs/spr.log` (and `spr.1.log` if you started it again since) with a screenshot of the glitch, your GPU and driver version.
 
 AMD owners can help test the recorder fence: the recorder thread (which records the GPU commands on a second thread, faster) is off by default on AMD because it crashed at launch in 0.1.8. Start the game the same way with `TOTK_VK_RECORDER=1` instead of `TOTK_TRACE=perf`, and say in an issue whether it still crashes.
 
-Play until the problem shows, close the game, then attach `logs/dkb.log`.
+Play until the problem shows, close the game, then attach `logs/spr.log`.
