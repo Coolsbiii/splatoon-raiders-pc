@@ -106,7 +106,7 @@ static const CfgMeta metas[] = {
     {"GPU_NAME", "", NULL, RESTART},   // vk_device.c pick_device; the menu saves the name, which survives a new device order
     {"PERF_OVERLAY", "off", "off|fps|full", LIVE},
     {"OUTPUT_RES", "1920x1080", NULL, RESTART}, {"RENDER_SCALE", "game", "game|50|59|67|75|77|100|125|150|200", RESTART},
-    {"RAIDERS_RES", "1080p", "1080p|1440p|2160p", RESTART}, {"RAIDERS_WIDE", "off", "off|21:9|32:9|3440x1440|3840x1600|3840x1620|3840x1080", RESTART},   // ov_system.c ov_graphics_scale
+    {"RAIDERS_RES", "1080p", "720p|900p|1080p|1440p|2160p", RESTART}, {"RAIDERS_WIDE", "off", "off|21:9|32:9|3440x1440|3840x1600|3840x1620|3840x1080", RESTART},   // ov_system.c ov_graphics_scale
     {"UPSCALER", "fsr", "fsr|bilinear|dlss", LIVE}, {"SHARPNESS", "80", "0..100", LIVE}, {"SMAA", "off", "off|low|medium|high", LIVE},
     {"FRAME_GEN", "off", "off|2x|auto|120|144|240", LIVE},   // 2x: vk_framegen.c; the others: vk_fgauto.cpp
     {"ASPECT", "fit", "fit|stretch", LIVE}, {"FOV", "100", "70..140", LIVE},
@@ -127,7 +127,7 @@ static const CfgMeta metas[] = {
     // Game
     {"FPS_LIMIT", "60", "30|40|45|60|90|120|144|display|unlimited", LIVE}, {"FPS60", "1", "0|1", LIVE},
     {"RAIDERS_TICK", "off", "off|auto|once|2|3|4", RESTART},   // raiders_tick.c; patches.c reads the off words
-    {"RAIDERS_3D", "game", "game|full", RESTART},   // resolution.c raiders_scene_build
+    {"RAIDERS_3D", "game", "full|game|balanced|performance|ultra", LIVE},   // raiders_3d.c; full: resolution.c raiders_scene_build
     {"REALTIME", "1", "0|1", RESTART}, {"CLOTH_REALTIME", "1", "0|1", RESTART},
     {"HIGHFPS_FIX", "1", "0|1", RESTART},
     {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR", RESTART},

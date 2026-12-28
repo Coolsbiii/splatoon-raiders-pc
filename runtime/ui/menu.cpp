@@ -53,6 +53,8 @@ double frame_step_limit_hz(void);
 int vk_fgauto_shown(void);   // vk_fgauto.h: pictures shown for the last game frame
 int frame_step_realtime(void);
 int rt_patch_set(const char *name);
+int raiders_scene_full(void);   // host.h
+int raiders_3d_live(void);
 int ov_amiibo_dir(char *buf, size_t n);
 extern const int rt_game_version;
 extern const char rt_game_target[];   // build target: dkb100, dkb458752 or a TotK one
@@ -835,11 +837,22 @@ static void tab_screen(float scale) {
         // a wide size replaces the class (except handheld, where raiders_wide_decide leaves it off)
         if (strcmp(cfg_value("TOTK_RAIDERS_WIDE"), "off") && strcmp(cfg_value("TOTK_OPERATION_MODE"), "handheld"))
             opt_disable_next(UI_MENU_RAIDERS_WIDE_SETS);
-        static const char *const vals[] = {"1080p", "1440p", "2160p"};
-        static const char *const names[] = {"1080p", "1440p", "4K (2160p)"};
-        opt_choice_list("TOTK_RAIDERS_RES", UI_MENU_RAIDERS_RES, vals, names, 3, UI_MENU_RAIDERS_RES_DESC);
-        static const UiTextId scene[] = {UI_MENU_RAIDERS_3D_GAME, UI_MENU_RAIDERS_3D_FULL};
-        opt_choice("TOTK_RAIDERS_3D", UI_MENU_RAIDERS_3D, scene, 2, UI_MENU_RAIDERS_3D_DESC);
+        static const char *const vals[] = {"720p", "900p", "1080p", "1440p", "2160p"};
+        static const char *const names[] = {"720p", "900p", "1080p", "1440p", "4K (2160p)"};
+        opt_choice_list("TOTK_RAIDERS_RES", UI_MENU_RAIDERS_RES, vals, names, 5, UI_MENU_RAIDERS_RES_DESC);
+        // resolution.c (full, made at the start) and raiders_3d.c (the others, live)
+        const char *mode[5], *mode_name[5];
+        int n = 0;
+        auto add = [&](const char *v, UiTextId name) { mode[n] = v, mode_name[n++] = menu_text(name); };
+        const char *now = cfg_value("TOTK_RAIDERS_3D");
+        if (raiders_3d_live()) {
+            // a third of anything below 4K is too little to make a picture of
+            if (!strcmp(now, "ultra") || !strcmp(cfg_value("TOTK_RAIDERS_RES"), "2160p")) add("ultra", UI_MENU_RAIDERS_3D_ULTRA);
+            add("performance", UI_MENU_RAIDERS_3D_PERFORMANCE), add("balanced", UI_MENU_RAIDERS_3D_BALANCED);
+        }
+        add("game", UI_MENU_RAIDERS_3D_GAME), add("full", UI_MENU_RAIDERS_3D_FULL);
+        opt_choice_list("TOTK_RAIDERS_3D", UI_MENU_RAIDERS_3D, mode, mode_name, n, UI_MENU_RAIDERS_3D_DESC, -1,
+                        !strcmp(now, "full") == !raiders_scene_full() ? menu_text(UI_MENU_AFTER_RESTART) : nullptr);
         // resolution.c raiders_wide_init: a wide output in the game's own resolution table, the cameras widened
         static const char *const wide_vals[] = {"off", "21:9", "3440x1440", "3840x1600", "3840x1620", "32:9", "3840x1080"};
         const char *wide_names[] = {menu_text(UI_MENU_OFF), "21:9 (2560 x 1080)", "21:9 (3440 x 1440)",

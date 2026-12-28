@@ -104,6 +104,7 @@ static void cb_module_inits(Cpu *c) {
         uint64_t am_init = ldr_symbol("_ZN2nn2am37InitializeSystemApplicationInterfacesEv");
         if (!am_init) rt_fatal("boot: Raiders SDK has no nn::am::InitializeSystemApplicationInterfaces");
         raiders_wide_init();
+        raiders_low_res_init();
         rt_log("boot: initialize the AM system interfaces before graphics startup");
         rt_call(c, am_init, 0);
     }
@@ -422,6 +423,7 @@ static void boot_main(void *arg) {
     dkb_camera_init();
     raiders_camera_init();
     raiders_tick_init();   // raiders_tick.c, TOTK_RAIDERS_TICK
+    raiders_3d_init();     // raiders_3d.c, TOTK_RAIDERS_3D
     frame_step_init();
     res_init();
     cb_addr[0] = hostfn_register("<rtld loader_ready>", cb_loader_ready);

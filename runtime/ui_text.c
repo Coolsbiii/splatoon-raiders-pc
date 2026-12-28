@@ -79,12 +79,18 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RENDER_SCALE_GAME] = "Game (83 %)",
     [UI_MENU_RAIDERS_RES] = "Resolution",
     [UI_MENU_RAIDERS_RES_DESC] = "The output the game renders for, as a Switch 2 on a TV of that resolution: docked "
-                                 "1920 x 1080, 2560 x 1440 or 3840 x 2160; handheld 1280 x 720 at 1080p and "
-                                 "1920 x 1080 above. Higher needs more video memory and GPU time.",
+                                 "1920 x 1080, 2560 x 1440 or 3840 x 2160; handheld 1280 x 720 up to 1080p and "
+                                 "1920 x 1080 above. Higher needs more video memory and GPU time. 720p and 900p are for "
+                                 "weak GPUs and make the HUD softer too: try a smaller 3D resolution first.",
     [UI_MENU_RAIDERS_3D] = "3D resolution",
-    [UI_MENU_RAIDERS_3D_DESC] = "Console: the 3D is drawn at two thirds of the output and upscaled, as on Switch 2. "
-                                "Full: it is drawn at the output's size, sharper and much heavier on the GPU.",
-    [UI_MENU_RAIDERS_3D_GAME] = "Console (2/3)", [UI_MENU_RAIDERS_3D_FULL] = "Full",
+    [UI_MENU_RAIDERS_3D_DESC] = "How large the 3D is drawn, in percent of the resolution on each side, before it is scaled up. "
+                                "The HUD keeps the full resolution. Console is the size the Switch 2 uses (1280 x 720 at "
+                                "1080p). Smaller sizes need less GPU time and look softer; they do not help where the "
+                                "processor is the limit. Full is sharper and much heavier on the GPU. A change to or from "
+                                "Full needs a restart, the others apply immediately.",
+    [UI_MENU_RAIDERS_3D_GAME] = "Console (67 %)", [UI_MENU_RAIDERS_3D_FULL] = "Full (100 %)",
+    [UI_MENU_RAIDERS_3D_BALANCED] = "Balanced (59 %)", [UI_MENU_RAIDERS_3D_PERFORMANCE] = "Performance (50 %)",
+    [UI_MENU_RAIDERS_3D_ULTRA] = "Ultra performance (33 %)",
     [UI_MENU_RAIDERS_WIDE] = "Ultrawide",
     [UI_MENU_RAIDERS_WIDE_DESC] = "Widens the picture and the camera's view for a 21:9 or 32:9 screen: the game "
                                   "renders 2560 x 1080 to 3840 x 1620 (21:9) or 3072 x 864 to 3840 x 1080 (32:9) and "
@@ -462,11 +468,17 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_RAIDERS_RES] = "Разрешение",
     [UI_MENU_RAIDERS_RES_DESC] = "Вывод, под который рисует игра, как Switch 2 на телевизоре с таким разрешением: в "
                                  "док-станции 1920 × 1080, 2560 × 1440 или 3840 × 2160; в портативном режиме 1280 × 720 "
-                                 "при 1080p и 1920 × 1080 выше. Чем выше, тем больше видеопамяти и времени GPU.",
+                                 "до 1080p включительно и 1920 × 1080 выше. Чем выше, тем больше видеопамяти и времени GPU. "
+                                 "720p и 900p — для слабых GPU, интерфейс тоже станет мягче: сначала уменьшите разрешение 3D.",
     [UI_MENU_RAIDERS_3D] = "Разрешение 3D",
-    [UI_MENU_RAIDERS_3D_DESC] = "Как на консоли: 3D рисуется в две трети вывода и увеличивается, как на Switch 2. "
-                                "Полное: рисуется в размер вывода; чётче, но намного тяжелее для GPU.",
-    [UI_MENU_RAIDERS_3D_GAME] = "Как на консоли (2/3)", [UI_MENU_RAIDERS_3D_FULL] = "Полное",
+    [UI_MENU_RAIDERS_3D_DESC] = "Размер, в котором рисуется 3D, в процентах от разрешения по каждой стороне; затем картинка "
+                                "увеличивается. Интерфейс остаётся в полном разрешении. «Как на консоли» — размер Switch 2 "
+                                "(1280 × 720 при 1080p). Меньшие размеры разгружают GPU, но картинка мягче; если всё "
+                                "упирается в процессор, они не помогут. Полное чётче, но намного тяжелее для GPU. Переход на "
+                                "него и с него — после перезапуска, остальные применяются сразу.",
+    [UI_MENU_RAIDERS_3D_GAME] = "Как на консоли (67 %)", [UI_MENU_RAIDERS_3D_FULL] = "Полное (100 %)",
+    [UI_MENU_RAIDERS_3D_BALANCED] = "Баланс (59 %)", [UI_MENU_RAIDERS_3D_PERFORMANCE] = "Производительность (50 %)",
+    [UI_MENU_RAIDERS_3D_ULTRA] = "Ультрапроизводительность (33 %)",
     [UI_MENU_RAIDERS_WIDE] = "Ультраширокий экран",
     [UI_MENU_RAIDERS_WIDE_DESC] = "Расширяет изображение и обзор камеры для экрана 21:9 или 32:9: игра рисует от 2560 "
                                   "× 1080 до 3840 × 1620 (21:9) или от 3072 × 864 до 3840 × 1080 (32:9), а окно или "
@@ -841,12 +853,17 @@ static const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_RENDER_SCALE_GAME] = "게임 기본 (83 %)",
     [UI_MENU_RAIDERS_RES] = "해상도",
     [UI_MENU_RAIDERS_RES_DESC] = "게임이 렌더링하는 출력으로, 해당 해상도의 TV에 연결된 Switch 2와 같습니다. TV 모드는 "
-                                 "1920 x 1080, 2560 x 1440 또는 3840 x 2160, 휴대 모드는 1080p에서 1280 x 720, 그 이상에서 "
-                                 "1920 x 1080입니다. 높을수록 비디오 메모리와 GPU 시간이 더 필요합니다.",
+                                 "1920 x 1080, 2560 x 1440 또는 3840 x 2160, 휴대 모드는 1080p까지 1280 x 720, 그 이상에서 "
+                                 "1920 x 1080입니다. 높을수록 비디오 메모리와 GPU 시간이 더 필요합니다. 720p와 900p는 성능이 낮은 "
+                                 "GPU용이며 HUD도 흐려지므로 먼저 3D 해상도를 낮춰 보세요.",
     [UI_MENU_RAIDERS_3D] = "3D 해상도",
-    [UI_MENU_RAIDERS_3D_DESC] = "콘솔: Switch 2처럼 3D를 출력의 2/3 크기로 그린 뒤 확대합니다. 전체: 출력 크기로 그려 더 선명하지만 "
-                                "GPU 부담이 훨씬 큽니다.",
-    [UI_MENU_RAIDERS_3D_GAME] = "콘솔 (2/3)", [UI_MENU_RAIDERS_3D_FULL] = "전체",
+    [UI_MENU_RAIDERS_3D_DESC] = "3D를 그리는 크기로, 해상도의 각 변에 대한 백분율이며 그린 뒤 확대합니다. HUD는 전체 해상도를 유지합니다. "
+                                "콘솔은 Switch 2와 같은 크기입니다(1080p에서 1280 x 720). 더 작은 크기는 GPU 시간이 적게 들지만 "
+                                "화면이 부드러워지며, 프로세서가 한계일 때는 도움이 되지 않습니다. 전체는 더 선명하지만 GPU 부담이 "
+                                "훨씬 큽니다. 전체로 바꾸거나 되돌리려면 재시작해야 하고, 나머지는 즉시 적용됩니다.",
+    [UI_MENU_RAIDERS_3D_GAME] = "콘솔 (67 %)", [UI_MENU_RAIDERS_3D_FULL] = "전체 (100 %)",
+    [UI_MENU_RAIDERS_3D_BALANCED] = "균형 (59 %)", [UI_MENU_RAIDERS_3D_PERFORMANCE] = "성능 (50 %)",
+    [UI_MENU_RAIDERS_3D_ULTRA] = "울트라 성능 (33 %)",
     [UI_MENU_RAIDERS_WIDE] = "울트라와이드",
     [UI_MENU_RAIDERS_WIDE_DESC] = "21:9 또는 32:9 화면에 맞게 화면과 카메라 시야를 넓힙니다. 게임은 2560 x 1080~3840 x 1620(21:9) 또는 3072 x "
                                   "864~3840 x 1080(32:9)로 렌더링하고 창이나 화면이 이를 확대/축소합니다. 큰 크기일수록 GPU 부담이 커집니다. HUD는 가운데 "

@@ -300,7 +300,10 @@ void raiders_wide_init(void);                              // boot, before graph
 void raiders_wide_projection(uint64_t proj);               // main.c fnprof_hit: 16:9 projection aspect to the output's
 void raiders_wide_scissor(uint64_t lr, uint64_t x19, uint64_t x20, int *x, int *w);   // nvn_api_cmd.c SetScissor: a
                                                            // layout's scissor pane to where the wide HUD draws it
-int raiders_scene_full(void);                              // TOTK_RAIDERS_3D=full: the 3D at the output's size
+void raiders_low_res_init(void);                           // boot, before graphics: TOTK_RAIDERS_RES=720p or 900p
+void raiders_3d_init(void);                                // raiders_3d.c, before hostfn_seal
+int raiders_3d_live(void);                                 // 1: this build can draw the 3D below two thirds
+int raiders_scene_full(void);                              // started with TOTK_RAIDERS_3D=full: the 3D at the output's size
 int raiders_scene_build(const void *in, size_t n, void **out, size_t *out_n);   // the graphics settings file for it
 int raiders_wide_scales(void);                             // a wide size above 3072: raiders_wide_scale is needed
 void raiders_wide_scale(uint64_t obj);                     // main.c fnprof_hit: class 1's 0.8 factor to 1.0, once

@@ -678,6 +678,13 @@ def main():
             print(f'Raiders fixed tick unavailable: {error}', flush=True)
         else:
             print(f'Raiders fixed tick: procFrame at {proc_frame:#x}', flush=True)
+        import raiders_3d       # the size of the 3D, set raiders3d
+        try:
+            table = raiders_timing.merge(table, raiders_3d.resolve(args.exefs / 'main', mods), mods)
+        except patches.PatchError as error:
+            print(f'Raiders 3D sizes unavailable: {error}', flush=True)
+        else:
+            print('Raiders 3D sizes: the size call matched', flush=True)
     patch_header = patches.header_text(table, GENERATED_MARKER)
     if pitch_map:
         patch_header += f'#define RT_RAIDERS_PITCH_MAP {pitch_map:#x}ull\n'

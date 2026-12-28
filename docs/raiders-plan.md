@@ -204,6 +204,14 @@ Each one cost a session; they are listed so the next one does not repeat the sea
   table with that heap at 2.5 times its size (`resolution.c` `RAIDERS_DTA_EXTRA_KIB`, 768000 KiB) and `memory.c` adds the
   same to the application pool, so no other heap shrinks. Enlarging only the pool size the module setup reads
   (`main+34deff0`) does not work: the heap cannot hold it and the game stops at start.
+  Below two thirds, `raiders_3d = balanced | performance | ultra` (59, 50 and 33 % of the output, live) shrinks the 3D
+  and leaves the HUD at the output's size. From VitrelArc's fork: each view asks the game's upscaler for its size, once a
+  frame (`main+34197ec`, a call of `main+320bc80`); `recomp/raiders_3d.py` (set `raiders3d`, 65536 only) sends that call
+  to `runtime/raiders_3d.c`, which answers with the smaller size, never above the one the game chose. A view that the game does not enlarge (the
+  workshop's menu) gets the whole output's size and keeps it: nothing scales it up afterwards. The FSR 1 stand-in
+  takes any input size. The menu lists `ultra` at 2160p only.
+  `raiders_res = 900p | 720p` shrinks the whole docked output instead, HUD included: `resolution.c`
+  `raiders_low_res_init` writes the size over class 2's table entry (index 4) at boot. Handheld and ultrawide ignore it.
 - **Game speed below 60 fps (experimental fixed tick, off by default).** *Game speed below 60 FPS* in the F1
   menu's Game tab, `raiders_tick = auto`, after a restart. Ported from VitrelArc's fork, where it is on by default. The
   frame object (x19 at `main+0x31b90a8`)
@@ -231,10 +239,11 @@ Each one cost a session; they are listed so the next one does not repeat the sea
   three for good and froze the check of the ink under the player.
 - **Frame rate above 60 with the fixed tick (experimental).** With `raiders_tick` on, the present pacer follows
   `fps_limit` (`TOTK_FPS_LIMIT`: 30 to 360, `display` or `unlimited`, live; 60 by default, and without a menu row here,
-  so rates above 60 are reached from the settings file only) instead of the game's 60 Hz interval
+  so rates above 60 are reached from the settings file only: the added frames show no new motion, see below) instead of the game's 60 Hz interval
   (`nvn_api_obj.c` `present_period` asks `raiders_tick_period`). `auto` keeps 60 calcs a second at any limit: above 60
   some frames are draw-only, running the calc with only the game sequencer delegate skipped, so render setup, jobs and
-  finalization redraw the current state; the draw hand-off then skips the post-draw game callback (one more load site,
+  finalization redraw the current state (pixel for pixel the frame before, checked with the camera turning in the camp:
+  the camera moves in the skipped step too, so motion looks like 60 fps at any rate); the draw hand-off then skips the post-draw game callback (one more load site,
   `0x34e9004` on 65536, fingerprinted with the other render routines), which shares a job graph and a state word with
   the sequencer. `once` with `unlimited` runs one calc per frame at any rate: a benchmark, the game runs fast. A
   draw-only frame that meets a command list the game is still re-recording goes without that list instead of failing

@@ -1078,7 +1078,8 @@ static void ov_builtin_font(Cpu *c) {
 // 3840x2160, 1 is 2560x1440 and 2 is 1920x1080; handheld, 2 caps at 1280x720 and 0 or 1 at 1920x1080. The game sizes
 // its render targets, its 3D scene and the window crop from that output (its window textures are 3840x2160 whatever
 // the class), so this one value is its resolution setting. TOTK_RAIDERS_RES picks it: 1080p (the default, the value
-// the host always gave, as above), 1440p or 2160p.
+// the host always gave, as above), 1440p or 2160p; 900p and 720p are class 2 with a smaller table entry (resolution.c
+// raiders_low_res_init).
 static void ov_graphics_scale(Cpu *c) {
     static int v = -1;
     if (v < 0) {
@@ -1090,7 +1091,7 @@ static void ov_graphics_scale(Cpu *c) {
                 v = raiders_wide_class();
                 r = cfg_value("TOTK_RAIDERS_WIDE");
             }
-            rt_log("oe: graphics scale %d reported to the game (raiders_res = %s: docked %s, handheld %s)", v, r,
+            rt_log("oe: graphics scale %d reported to the game (raiders_res = %s: docked at most %s, handheld %s)", v, r,
                    v == 0 ? "3840x2160" : v == 1 ? "2560x1440" : "1920x1080", v == 2 ? "1280x720" : "1920x1080");
         }
     }

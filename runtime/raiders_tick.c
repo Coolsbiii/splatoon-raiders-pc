@@ -106,6 +106,7 @@ static uint32_t slow_ms;    // TOTK_RAIDERS_TICK_SLOW
 static uint64_t last_ns, report_ns, report_frames0;
 static int64_t debt_ns;     // wall time owed beyond the calcs run, within about +-half a period
 static uint64_t hist[MAX_N + 1], calcs, frames, speed_n_seen;
+static uint64_t step_ns, wait_ns;   // since the last report: inside the calcs, and in the wait before a frame's second one
 // For raiders_tick_fatal_note: the frame in progress on the game thread.
 static _Atomic uint64_t frame_no, calc_total, last_calc_frame, gap_frame;
 static uint64_t dead_skips, dead_skips_total;   // raiders_tick_dead_handle (any thread)
@@ -225,6 +226,13 @@ static void report(uint64_t now) {
            (double)(shown - report_frames0) / s, (unsigned long long)hist[0], (unsigned long long)hist[1],
            (unsigned long long)hist[2], (unsigned long long)hist[3], (unsigned long long)hist[4],
            (unsigned long long)speed_n_seen, (unsigned long long)__atomic_exchange_n(&dead_skips, 0, __ATOMIC_RELAXED));
+    // What a slow frame is made of. Catch-up settles where rest + n * step = n * 16.7 ms, so a step near 16.7 ms lets a
+    // small extra cost take several steps a frame.
+    if (calcs && frames)
+        rt_log("tick: a step takes %.2f ms; per frame: %.2f ms in steps, %.2f ms waiting before the second, %.2f ms for the rest",
+               (double)step_ns / 1e6 / (double)calcs, (double)step_ns / 1e6 / (double)frames, (double)wait_ns / 1e6 / (double)frames,
+               ((double)(now - report_ns) - (double)step_ns - (double)wait_ns) / 1e6 / (double)frames);
+    step_ns = wait_ns = 0;
     memset(hist, 0, sizeof hist);
     calcs = frames = 0;
     report_ns = now;
@@ -271,11 +279,12 @@ static void calc_frame(Cpu *c) {
         // Catch-up only: forced test modes keep the original order. With TOTK_RAIDERS_TICK=2 the early wait hung at
         // boot (procFrame 17, the game thread waiting on a job event inside calc), which the original order does not.
         if (i == 1 && !forced && *(const uint64_t *)(uintptr_t)(*(const uint64_t *)(uintptr_t)fw + 0x120) == MOD_MAIN_BASE + 0x31b8eb0) {
-            uint64_t event = fw + 0x1e8;
+            uint64_t event = fw + 0x1e8, w0 = plat_now_ns();
             rt_call(c, WAIT_EVENT, 1, event);
             __atomic_store_n(&consumed_event, event, __ATOMIC_RELEASE);
             // Asynchronous submissions take their snapshots on the replay worker.
             if (gfx_replay_async()) gfx_replay_before_catchup();
+            wait_ns += plat_now_ns() - w0;
             if (++early_waits == 1) rt_log("tick: prior present synchronized before catch-up on frame %llu",
                                          (unsigned long long)frame_no);
         }
@@ -285,7 +294,9 @@ static void calc_frame(Cpu *c) {
         unsigned phase = (i ? BANK_OPEN : 0) | (i + 1 < n ? DEFER_RENDER : 0);
         __atomic_store_n(&calc_phase, phase, __ATOMIC_RELEASE);
         __atomic_add_fetch(&calc_id, 1, __ATOMIC_RELEASE);
+        uint64_t s0 = plat_now_ns();
         rt_call(c, calc, 1, fw);
+        step_ns += plat_now_ns() - s0;
     }
     __atomic_store_n(&calc_phase, 0, __ATOMIC_RELEASE);
     if (n) last_calc_frame = frame_no, calc_total += (uint64_t)n;

@@ -333,15 +333,18 @@ int res_sizes(unsigned out[2], unsigned scene[2]) {
     return 1;
 }
 
-// ---- Splatoon Raiders' 3D at the output's size (TOTK_RAIDERS_3D: game, the default, or full)
+// ---- Splatoon Raiders' 3D at the output's size (TOTK_RAIDERS_3D=full; the other sizes are raiders_3d.c's)
 // The game draws its 3D at two thirds of the output (1280x720 for 1920x1080, 2560x1440 for 3840x2160) and its upscaler
 // network brings it to the output. Its graphics settings file, Gyml/Default.game__gfx__parameter__ModuleParam.bgyml,
 // has a ResolutionSetting whose EnableNdsr turns the upscaler off, and the game then draws its 3D at the output's size
 // with its own SMAA. The shipped file leaves the key out (it is on by default), so the key is added: the BYML's sorted
 // key table is written again at the end of the file with it, every hash entry's key index past it moves up by one, and
 // ResolutionSetting is written again with the new entry.
+// The answer is the one of the start: the setting can change while playing, the heap and the game's upscaler cannot.
 int raiders_scene_full(void) {
-    return !strcmp(rt_game_target, "raiders") && !strcmp(cfg_value("TOTK_RAIDERS_3D"), "full");
+    static int full = -1;
+    if (full < 0) full = !strcmp(rt_game_target, "raiders") && !strcmp(cfg_value("TOTK_RAIDERS_3D"), "full");
+    return full;
 }
 
 enum { RSB_NODES = 256 };
@@ -538,6 +541,32 @@ void raiders_wide_init(void) {
     if (!plat_mem_protect(page, 0x2000, PLAT_PROT_READ)) rt_fatal("raiders wide: cannot seal the resolution table");
     g_fnprof = 1;
     rt_log("raiders wide: output %ux%u (class 1), camera aspect %.4f for projections at 16:9", RW.w, RW.h, RW.aspect);
+}
+
+// ---- Splatoon Raiders docked below 1080p (TOTK_RAIDERS_RES=900p or 720p), for weak GPUs
+// ov_system.c ov_graphics_scale reports class 2 for them, as for 1080p, and class 2's docked entry of the table at
+// main+4162c24 (index 4, 1920x1080) gets the smaller size, one the game's own table has too. The whole picture shrinks,
+// HUD included; raiders_3d.c shrinks the 3D alone. Ultrawide uses class 1 and replaces this setting. Handheld at class 2
+// has its own entry (1280x720).
+void raiders_low_res_init(void) {
+    if (strcmp(rt_game_target, "raiders") || raiders_wide_class() >= 0) return;
+    const char *v = cfg_value("TOTK_RAIDERS_RES");
+    unsigned w, h;
+    if (!strcmp(v, "900p")) w = 1600, h = 900;
+    else if (!strcmp(v, "720p")) w = 1280, h = 720;
+    else return;
+    if (!strcmp(cfg_value("TOTK_OPERATION_MODE"), "handheld")) return;
+    uint32_t *e = (uint32_t *)(uintptr_t)RAIDERS_RES_TABLE;
+    if (e[8] != 1920 || e[9] != 1080 || e[10] != 2560 || e[11] != 1440) {
+        rt_log("raiders res: the resolution table at main+%#llx is not the one of update 65536 (%ux%u, %ux%u); the output "
+               "stays 1920x1080", (unsigned long long)(RAIDERS_RES_TABLE - 0x7000000000ull), e[8], e[9], e[10], e[11]);
+        return;
+    }
+    uint64_t page = RAIDERS_RES_TABLE & ~0xfffull;
+    if (!plat_mem_protect(page, 0x2000, PLAT_PROT_RW)) rt_fatal("raiders res: cannot unseal the resolution table");
+    e[8] = w, e[9] = h;
+    if (!plat_mem_protect(page, 0x2000, PLAT_PROT_READ)) rt_fatal("raiders res: cannot seal the resolution table");
+    rt_log("raiders res: docked output %ux%u (class 2)", w, h);
 }
 
 void raiders_wide_scale(uint64_t obj) {
