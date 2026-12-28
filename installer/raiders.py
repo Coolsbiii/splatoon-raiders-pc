@@ -404,7 +404,7 @@ def preflight(layout, options, dest, temp, rep):
             raise InstallError('dkb.dotnet_missing')
     # Check (B.Check) sizes the space from romfs_size: the RomFS written to the install folder (none for hard links).
     return dict(old=old, game=GAME, sources=sources, version=version, hashes=version['exefs_sha256'], romfs_id=B.digest(listing), romfs_size=romfs_size,
-                romfs_files=len(listing), romfs_dir=str(romfs_dir), owner=owner, translator=translator,
+                romfs_files=len(listing), romfs_listing=listing, romfs_dir=str(romfs_dir), owner=owner, translator=translator,
                 identity=identity, dotnet=dotnet,
                 pipeline=B.digest(*(B.sha256(Path(__file__).with_name(n))
                                     for n in ('raiders.py', 'bananza.py', 'runner.py', 'state.py'))))
@@ -447,7 +447,9 @@ class Check(B.Check):
         dest_disk, temp_disk = disk(ctx.dest), disk(ctx.temp)
         free, temp_free = shutil.disk_usage(dest_disk).free, shutil.disk_usage(temp_disk).free
         same_disk = dest_disk.stat().st_dev == temp_disk.stat().st_dev
-        need = ctx.info['romfs_size'] + DEST_NEED + (TEMP_NEED if same_disk else 0)
+        # The RomFS needs room only when this run writes it, not when it keeps the one in the install folder
+        romfs_need = ctx.info['romfs_size'] if ctx.will_run('dkb_data') else 0
+        need = romfs_need + DEST_NEED + (TEMP_NEED if same_disk else 0)
         ctx.reporter.emit('space', dest=str(ctx.dest), need=need, free=free, temp=str(ctx.temp),
                           temp_need=TEMP_NEED, temp_free=temp_free, same_disk=same_disk)
         if free < need or temp_free < TEMP_NEED:
@@ -471,7 +473,10 @@ class Data(Step):
         try:
             check_exefs(ctx.dest / 'exefs', ctx.info['hashes'])
             romfs = Path(ctx.info['romfs_dir'])
-            return romfs_ok(romfs) and record.get('romfs_files') == ctx.info['romfs_files']
+            # Every file is there with its size, so running the setup again repairs an install that lost some. A file
+            # the player added is left alone.
+            return (romfs_ok(romfs) and record.get('romfs_files') == ctx.info['romfs_files'] and
+                    set(ctx.info['romfs_listing']) <= set(romfs_listing(romfs)))
         except (OSError, InstallError):
             return False
 
