@@ -48,17 +48,19 @@ static void wait_until(uint64_t at) {
 }
 
 // TOTK_PRESENT_HOLD: 1 holds the host present until the pacer's display time (back-edge pacing), 0 sends it once the
-// blit is submitted and leaves the pacing to nvnWindowAcquireTexture alone. Unset: 1 for TotK, 0 for Bananza. While
+// blit is submitted and leaves the pacing to nvnWindowAcquireTexture alone. Unset: 0 for Bananza, 1 for others. While
 // this thread holds frame N, the present of frame N+1 stays queued and every vk_present_drain waits for it. Bananza's
 // job workers drain on their reads of GPU-written storage (vk_be_guest_read), so the wait for the display landed in
 // the middle of the game's frame work; its frame-rate controller counted it as work and asked for 3 vsyncs (20 fps)
 // for about two minutes of the scripted test. Without the hold, a 200 s run of that test asked for 1 vsync on 5,770 of
 // its first 5,900 frames (29 at 3, against 2,558 with the hold) and averaged 58.8 fps.
+// Raiders holds: nothing else evens out its presents, which followed the game's uneven calls (12 to 31 ms apart at a
+// steady 60 fps), and its speed does not depend on when they return.
 static int present_hold(void) {
     static int on = -1;
     if (on < 0) {
         const char *e = cfg_get("TOTK_PRESENT_HOLD");
-        on = e && *e ? strcmp(e, "0") != 0 : rt_game_version != 0;   // 0: Bananza
+        on = e && *e ? strcmp(e, "0") != 0 : rt_game_version != 0 || !strcmp(rt_game_target, "raiders");
         rt_log("vk: the host present %s (TOTK_PRESENT_HOLD=%d)",
                on ? "waits for the pacer's display time" : "goes out once its blit is submitted", on);
     }
