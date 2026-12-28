@@ -7,6 +7,9 @@
 
 #include "gfx.h"
 
+// ---- ov_nfp.c
+int ov_amiibo_dir(char *buf, size_t n);    // the folder of the amiibo dumps, next to the executable; 0 on failure
+
 // ---- ov_system.c
 int ov_handheld(void);                     // TOTK_OPERATION_MODE=handheld (default docked); fatal on another value
 const char *ov_language(void);             // the game's language, a Switch language code ("en-US", "zh-Hans", ...)
