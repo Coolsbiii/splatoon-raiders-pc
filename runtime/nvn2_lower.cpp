@@ -2,6 +2,7 @@
 // lowering (runtime/third_party/eglantine, GPL-3.0-or-later) rewrites the Ampere code as Maxwell, laid out as TotK's
 // translator reads it, and a synthetic control block carries the fields the host reads.
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <map>
@@ -189,7 +190,15 @@ extern "C" int nvn2_lower(const uint8_t *control, const uint8_t *code, const uin
 // The dump name (gfx_shader_nvn2_hash) of the NVN 2 stage a lowered code buffer came from, or 0. Lowered buffers live
 // for the process, so their addresses never name another stage.
 extern "C" uint64_t nvn2_origin(const uint8_t *code) {
+    // The entries found last: every draw asks several times about the same few stages. An entry is never changed or
+    // erased, and a map's entries do not move, so one read without the lock stays right.
+    static std::atomic<const decltype(origins)::value_type *> found[1024];
+    auto &last = found[(reinterpret_cast<uintptr_t>(code) * 0x9E3779B97F4A7C15ull) >> 54];
+    const auto *e = last.load(std::memory_order_acquire);
+    if (e && e->first == code) return e->second;
     std::lock_guard<std::mutex> g(lock);
     auto it = origins.find(code);
-    return it == origins.end() ? 0 : it->second;
+    if (it == origins.end()) return 0;
+    last.store(&*it, std::memory_order_release);
+    return it->second;
 }
