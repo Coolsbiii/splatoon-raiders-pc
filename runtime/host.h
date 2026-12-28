@@ -303,6 +303,7 @@ void raiders_wide_scissor(uint64_t lr, uint64_t x19, uint64_t x20, int *x, int *
 void raiders_low_res_init(void);                           // boot, before graphics: TOTK_RAIDERS_RES=720p or 900p
 void raiders_3d_init(void);                                // raiders_3d.c, before hostfn_seal
 int raiders_3d_live(void);                                 // 1: this build can draw the 3D below two thirds
+int vk_dlss_available(void);   // vk_dlss.c: DLSS can run here (NVIDIA GPU, nvngx_dlss.dll next to the exe, no failure so far)
 int raiders_scene_full(void);                              // started with TOTK_RAIDERS_3D=full: the 3D at the output's size
 int raiders_scene_build(const void *in, size_t n, void **out, size_t *out_n);   // the graphics settings file for it
 int raiders_wide_scales(void);                             // a wide size above 3072: raiders_wide_scale is needed

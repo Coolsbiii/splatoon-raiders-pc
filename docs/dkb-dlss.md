@@ -1,12 +1,36 @@
-# DLSS (experimental)
+# DLSS and FSR 3.1
+
+## Splatoon Raiders
+
+F1 > Screen > *Upscaler* (`upscaler`), live:
+
+- `fsr` (default), `bilinear`: FSR 1 EASU enlarges the 3D ([raiders-plan.md](raiders-plan.md)).
+- `fsr3`: AMD FSR 3.1 (`runtime/vk_fsr3.cpp`), any GPU.
+- `dlss`: NVIDIA DLSS, an RTX card on Windows. Copy `nvngx_dlss.dll` (from a game that has it, or NVIDIA's DLSS SDK, 310.5 or
+  later) next to `spr-recomp.exe` and restart; the menu then lists it. SPR Recomp does not ship the file.
+
+They work where the game's upscaler runs, so not with the 3D resolution on *Full*. The jitter, the depth, the camera motion vectors
+and the history rules are those described below; what differs:
+
+- The camera block of vertex bank c3 is 0x3040 bytes long and starts with the same rows (near 0.2, far 2000).
+- The game's upscaler decodes sRGB at its end, so both engines write an image of their own and
+  `shaders/raiders_upscale.comp` decodes that into the game's.
+- A frame without the scene's depth gets FSR 1, not a spatial DLSS.
+- FSR 3.1 gets a reactive mask (`shaders/fsr3_reactive.comp`): the camera's vectors are wrong for whatever moves on its
+  own, and FSR 3.1 tore the player's character apart. The mask marks where the last frame, moved by the vectors, does not look like
+  this one. DLSS does without.
+- FSR 3.1 sharpens its picture by `sharpness`.
+
+GPU time in the hub, 1280x720 to 1920x1080 on an RTX 4070: FSR 1 0.10 ms, FSR 3.1 0.55 ms, DLSS (preset M) 1.32 ms.
+
+## Donkey Kong Bananza
 
 > [!NOTE]
-> Inherited from DKB Recomp and written for Bananza. Not tried with *Splatoon Raiders*, whose own upscaler is replaced
-> by FSR 1 EASU ([raiders-plan.md](raiders-plan.md)).
+> Inherited from DKB Recomp and written for Bananza.
 
 `upscaler = dlss` in `totk.ini` (or `DKB_UPSCALER=dlss`) replaces the game's own upscaler, the compute dispatch that
 scales the rendered frame to the output resolution, with NVIDIA DLSS Super Resolution (`runtime/vk_dlss.c`). FSR still
-scales the output to the window when the window is larger. The setting is read at start.
+scales the output to the window when the window is larger. `nvngx_dlss.dll` is looked for at start.
 
 Needs:
 

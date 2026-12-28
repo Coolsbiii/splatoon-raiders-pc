@@ -105,6 +105,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_UPSCALER_DESC] = "How the picture is scaled when the window is larger than the game resolution. FSR keeps "
                               "edges and detail sharper than bilinear.",
     [UI_MENU_UPSCALER_FSR] = "AMD FSR 1", [UI_MENU_UPSCALER_BILINEAR] = "Bilinear",
+    [UI_MENU_UPSCALER_3D] = "Upscaler",
+    [UI_MENU_UPSCALER_3D_DESC] = "How the 3D is enlarged to the resolution. FSR 3.1 and DLSS build each picture from "
+                                 "several frames: finer detail and steadier edges for a little more GPU time, but fast "
+                                 "characters can leave a faint trail. DLSS needs an NVIDIA RTX card and is listed when "
+                                 "nvngx_dlss.dll is next to spr-recomp.exe. FSR 1 also scales the picture to a larger "
+                                 "window, unless Bilinear is chosen.",
+    [UI_MENU_UPSCALER_FSR3] = "AMD FSR 3.1", [UI_MENU_UPSCALER_DLSS] = "NVIDIA DLSS",
     [UI_MENU_ASPECT] = "Fit picture to window",
     [UI_MENU_ASPECT_DESC] = "When the window's shape differs from the game resolution's (a 16:9 picture on a 21:9 "
                             "screen): keep the picture's shape with black bars, or stretch it over the window. "
@@ -494,6 +501,13 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_UPSCALER_DESC] = "Как картинка растягивается, когда окно больше разрешения игры. FSR сохраняет края и "
                               "детали чётче билинейного.",
     [UI_MENU_UPSCALER_FSR] = "AMD FSR 1", [UI_MENU_UPSCALER_BILINEAR] = "Билинейное",
+    [UI_MENU_UPSCALER_3D] = "Масштабирование 3D",
+    [UI_MENU_UPSCALER_3D_DESC] = "Как 3D увеличивается до разрешения. FSR 3.1 и DLSS собирают картинку из нескольких "
+                                 "кадров: больше деталей и устойчивее края ценой небольшой нагрузки на GPU, но за быстрыми "
+                                 "персонажами может оставаться слабый шлейф. Для DLSS нужна NVIDIA RTX; пункт появляется, "
+                                 "когда nvngx_dlss.dll лежит рядом с spr-recomp.exe. До большего окна картинку растягивает "
+                                 "FSR 1, если не выбрано билинейное.",
+    [UI_MENU_UPSCALER_FSR3] = "AMD FSR 3.1", [UI_MENU_UPSCALER_DLSS] = "NVIDIA DLSS",
     [UI_MENU_ASPECT] = "Подгонка картинки под окно",
     [UI_MENU_ASPECT_DESC] = "Когда форма окна отличается от разрешения игры (картинка 16:9 на экране 21:9): сохранить "
                             "форму картинки с чёрными полосами или растянуть её на всё окно. Обзор камеры не расширяется.",
@@ -876,6 +890,11 @@ static const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_UPSCALER_DESC] = "창이 게임 해상도보다 클 때 화면을 확대하는 방식입니다. FSR은 바이리니어보다 가장자리와 "
                               "디테일을 더 선명하게 유지합니다.",
     [UI_MENU_UPSCALER_FSR] = "AMD FSR 1", [UI_MENU_UPSCALER_BILINEAR] = "바이리니어",
+    [UI_MENU_UPSCALER_3D] = "업스케일러",
+    [UI_MENU_UPSCALER_3D_DESC] = "3D를 해상도에 맞게 확대하는 방식입니다. FSR 3.1과 DLSS는 여러 프레임을 모아 화면을 만들어 GPU를 조금 더 쓰는 대신 "
+                                 "디테일이 세밀하고 가장자리가 안정적이지만, 빠른 캐릭터 뒤에 옅은 잔상이 남을 수 있습니다. DLSS는 NVIDIA RTX가 필요하며 "
+                                 "nvngx_dlss.dll이 spr-recomp.exe 옆에 있을 때 표시됩니다. 더 큰 창으로는 바이리니어를 고르지 않는 한 FSR 1이 확대합니다.",
+    [UI_MENU_UPSCALER_FSR3] = "AMD FSR 3.1", [UI_MENU_UPSCALER_DLSS] = "NVIDIA DLSS",
     [UI_MENU_ASPECT] = "창에 화면 맞추기",
     [UI_MENU_ASPECT_DESC] = "창의 비율이 게임 해상도와 다를 때(21:9 화면의 16:9 영상): 검은 여백으로 영상 비율을 "
                             "유지하거나, 창 전체로 늘립니다. 카메라 시야는 넓어지지 않습니다.",

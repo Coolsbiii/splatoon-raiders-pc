@@ -2791,7 +2791,7 @@ static void bind_pipeline(VkExec *ex, VkPipelineBindPoint bp, VkPipeline p) {
 
 static void record_fixed(VkExec *ex) {
     VkCommandBuffer cb = ex->cb;
-    // upscaler = dlss: the scene's draws are moved by DLSS's sub-pixel jitter (vk_dlss.c); a change of it, entering or
+    // upscaler = dlss or fsr3: the scene's draws are moved by DLSS's sub-pixel jitter (vk_dlss.c); a change of it, entering or
     // leaving the scene's passes included, records the viewport again.
     float j[2] = {0, 0};
     if (ex->depth.image && vk_dlss_wanted()) vk_dlss_jitter(ex->depth.image, j);
@@ -3824,7 +3824,8 @@ static int mvk_upscale_blit(VkExec *ex, const GfxShader *cs, int force) {
 // last instructions: x >= 0.04045 ? ((x + 0.055) / 1.055)^2.4 : x / 12.92, in both variants of the network). A plain
 // blit copies the encoded values into an image whose readers expect linear ones, so gameplay, the scenes that upscale,
 // came out washed out, and a bilinear stretch of 1536x864 to 1920x1080 looked soft. shaders/raiders_upscale.comp runs
-// FSR 1 EASU on the encoded frame and writes the decoded result. 0 when it cannot (the caller then blits);
+// FSR 1 EASU on the encoded frame and writes the decoded result; with upscaler = dlss or fsr3 the picture comes from
+// vk_dlss.c instead, and the shader only decodes it. 0 when it cannot (the caller then blits);
 // DKB_RAIDERS_UPSCALE=blit keeps the old blit. The caller puts full barriers before and after it.
 static struct { int tried, ok; VkDescriptorSetLayout dsl; VkPipelineLayout layout; VkPipeline pipe; VkSampler samp; } RU;
 
@@ -3832,14 +3833,16 @@ static int raiders_upscale_init(void) {
     RU.tried = 1;
     VkDevice dev = vk_ctx()->device;
     if (!vk_pipeline_push_fn()) return 0;
-    VkDescriptorSetLayoutBinding b[2] = {
+    VkDescriptorSetLayoutBinding b[3] = {
         {.binding = 0, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1,
          .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 1,
+         .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+        {.binding = 2, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1,
          .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT}};
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-                                           .bindingCount = 2, .pBindings = b};
+                                           .bindingCount = 3, .pBindings = b};
     VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 32};
     VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
                                      .pSetLayouts = &RU.dsl, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr};
@@ -3887,11 +3890,13 @@ static int raiders_upscale(VkExec *ex) {
     const VkTexImage *t = vk_texture_by_id_locked(&ex->tex_pool, NVN_HANDLE_TEX(hd), &vd, &hvd);
     VkImageView sv = VK_NULL_HANDLE, tv = VK_NULL_HANDLE;
     uint32_t sw = 0, sh = 0, tw = 0, th = 0;
+    VkTexImage in = {0};
     if (s && t && t->format == VK_FORMAT_A2B10G10R10_UNORM_PACK32) {
         sv = get_view(ex, s, &vs, hvs, 2, 0);   // type 2: a 2D texture (res_view_type)
         tv = get_view(ex, t, &vd, hvd, 2, 1);
         if (tv) vk_texture_storage_bound_locked(t);
         sw = s->width, sh = s->height, tw = t->width, th = t->height;
+        in = *s;
     }
     vk_texture_unlock();
     if (!sv || !tv) {
@@ -3903,17 +3908,25 @@ static int raiders_upscale(VkExec *ex) {
     if (!logged++)
         rt_log("vk_exec: Splatoon Raiders' upscaler network is replaced by FSR EASU and the network's sRGB decode "
                "(first %ux%u -> %ux%u; DKB_RAIDERS_UPSCALE=blit blits instead)", sw, sh, tw, th);
-    VkDescriptorImageInfo ii = {RU.samp, sv, VK_IMAGE_LAYOUT_GENERAL}, oi = {VK_NULL_HANDLE, tv, VK_IMAGE_LAYOUT_GENERAL};
-    VkWriteDescriptorSet w[2] = {
+    VkImageView up = VK_NULL_HANDLE;
+    int temporal = in.samples <= 1 && in.type == VK_IMAGE_TYPE_2D && (in.usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
+                           (in.usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)
+                       ? vk_dlss_record_own(ex->cb, ex->fence, &in, tw, th, &up) > 0 : 0;
+    if (temporal) vk_exec_barrier(ex);
+    VkDescriptorImageInfo ii = {RU.samp, temporal ? up : sv, VK_IMAGE_LAYOUT_GENERAL};
+    VkDescriptorImageInfo oi = {VK_NULL_HANDLE, tv, VK_IMAGE_LAYOUT_GENERAL}, fi = {RU.samp, sv, VK_IMAGE_LAYOUT_GENERAL};
+    VkWriteDescriptorSet w[3] = {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1,
-         .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &oi}};
+         .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &oi},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1,
+         .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &fi}};
     // The whole input image is the rendered area (see mvk_upscale_cs above), so the view is the image.
-    float pc[8] = {(float)sw, (float)sh, (float)sw, (float)sh, (float)tw, (float)th, 0, 0};
+    float pc[8] = {(float)sw, (float)sh, (float)sw, (float)sh, (float)tw, (float)th, (float)temporal, 0};
     vkCmdBindPipeline(ex->cb, VK_PIPELINE_BIND_POINT_COMPUTE, RU.pipe);
     note_host_pipeline(ex->cb, RU.pipe, 0x5241494445525355ull);   // "RAIDERSU": the upscale stand-in
-    rec_push(vk_pipeline_push_fn(), ex->cb, VK_PIPELINE_BIND_POINT_COMPUTE, RU.layout, 0, 2, w);
+    rec_push(vk_pipeline_push_fn(), ex->cb, VK_PIPELINE_BIND_POINT_COMPUTE, RU.layout, 0, 3, w);
     vkCmdPushConstants(ex->cb, RU.layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, 32, pc);
     vkCmdDispatch(ex->cb, (tw + 15) / 16, (th + 15) / 16, 1);
     // the game's next draws and dispatches bind their own pipeline and descriptors again
@@ -3928,7 +3941,7 @@ static int raiders_upscale(VkExec *ex) {
 // the caller forgets the bound state (vk_exec_draw_new_cb) after it; -1 (NGX failed after it may have bound its own):
 // the caller also binds the game's pipeline and resources again before its dispatch.
 static int dlss_upscale(VkExec *ex, const GfxShader *cs) {
-    if (!vk_dlss_wanted()) return 0;
+    if (!vk_dlss_wanted() || !strcmp(rt_game_target, "raiders")) return 0;   // Raiders: raiders_upscale
     if (!mvk_upscale_cs(gfx_shader_spirv_fnv(cs))) {
         // The upscaler is matched by hash, which a translator change moves: with DLSS on, list the compute shaders
         // seen (the first 48 distinct) so a run that never reaches DLSS shows which hash to add.

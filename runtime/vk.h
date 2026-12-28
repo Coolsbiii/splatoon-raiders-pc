@@ -486,8 +486,9 @@ uint32_t vk_texture_epoch(void);                    // the write-watch snapshot 
 VkSampler vk_sampler_by_id(const dpool_ref *pool, int id);
 VkSampler vk_sampler_for(const samp_par *s);        // cached by content
 int vk_sampler_params(const dpool_ref *pool, int id, samp_par *out);
-// DLSS in place of the game's upscaler (vk_dlss.c, upscaler = dlss, experimental, NVIDIA on Windows). vk_dlss_wanted:
-// the setting asks for it and nothing has failed yet. vk_dlss_instance_exts / vk_dlss_device_exts: the extensions NVIDIA
+// DLSS (experimental, NVIDIA on Windows) or FSR 3.1 (Splatoon Raiders) in place of the game's upscaler (vk_dlss.c,
+// upscaler = dlss or fsr3). vk_dlss_wanted: the setting asks for one of them and it has not failed yet.
+// vk_dlss_available (host.h): DLSS can be chosen here. vk_dlss_instance_exts / vk_dlss_device_exts: the extensions NVIDIA
 // NGX asks for (at most max into out; the instance call loads the NGX core first). vk_dlss_record: DLSS of in (sampled,
 // GENERAL) into out (storage, GENERAL), recorded into cb, the replay's command buffer, behind the caller's full barrier;
 // fence is the value its submission signals. 1 = recorded (the caller forgets the bound state and puts a full barrier
@@ -497,6 +498,8 @@ int vk_dlss_wanted(void);
 int vk_dlss_instance_exts(const char **out, int max);
 int vk_dlss_device_exts(const char **out, int max);
 int vk_dlss_record(VkCommandBuffer cb, uint64_t fence, const VkTexImage *in, const VkTexImage *out);
+// The same into an RGBA16F image of vk_dlss.c's own, ow x oh; *view is its view (sampled, GENERAL).
+int vk_dlss_record_own(VkCommandBuffer cb, uint64_t fence, const VkTexImage *in, uint32_t ow, uint32_t oh, VkImageView *view);
 void vk_dlss_release(void);   // device idle, before it goes away
 
 // ---- submission, synchronisation, completion (vk_sync.c, vk_backend.c)
