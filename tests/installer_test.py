@@ -240,6 +240,14 @@ class IniTest(unittest.TestCase):
             self.assertIn('vk_present = fifo', text)
             self.assertEqual(ini.get_language(text), 'ja')
 
+    def test_file_saved_in_a_windows_code_page(self):
+        # The game reads the lines byte by byte, so a file an editor saved in a code page works in it
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'dkb.ini'
+            path.write_bytes('# réglages\nlang = en-US\nromfs_mods = D:/Vidéo\n'.encode('cp1252'))
+            ini.write(d, 'fr', None, 'dkb.ini')
+            self.assertEqual(path.read_bytes(), '# réglages\nlang = fr\nromfs_mods = D:/Vidéo\n'.encode('cp1252'))
+
 
 class CleanupTest(unittest.TestCase):
     """The real Cleanup step on a finished install whose romfs/ is intact, emptied or gone (#107)."""
