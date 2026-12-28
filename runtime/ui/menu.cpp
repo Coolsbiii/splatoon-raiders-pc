@@ -198,6 +198,7 @@ static int g_failed_flag() { return g_failed.load(std::memory_order_relaxed); }
 static int g_vk_ok;               // back end initialised for g_vk_fmt
 static VkFormat g_vk_fmt;
 static float g_font_scale;        // the scale of the uploaded font atlas; 0 when none is uploaded
+static const char *g_font_lang;   // the menu language (menu_lang) that atlas has the glyphs of
 static float g_style_scale;       // the scale the style was last sized for
 static ImGuiStyle g_base_style;   // the menu's style at 1080 lines
 // Splatoon Raiders is built without patch sets (tools/build_game.py), so the rows whose settings act through Bananza's
@@ -359,10 +360,10 @@ static int vk_up(const MenuTarget *t) {
 
 // Roboto Medium (Latin, Cyrillic, dashes and quotes) at 26 px per 1080 lines, with the glyphs of the Japanese, Korean
 // and Chinese language names merged in from a system font when there is one (each language is named in its own script).
-// The Korean font also gives every glyph of the Korean menu catalog, so the menu can be shown in Korean; only the
-// syllables the catalog uses go into the atlas (about 600 of Hangul's 11,172).
-// Made again when the window height changes; the old texture goes after the queue is idle (CreateFontsTexture).
-static const ImWchar kRanges[] = {0x0020, 0x00FF, 0x0400, 0x052F, 0x2010, 0x2027, 0};
+// The font of the menu language also gives every glyph of that language's menu catalog; only the characters the catalog
+// uses go into the atlas (about 600 of Hangul's 11,172).
+// Made again when the window height or the menu language changes; the old texture goes after the queue is idle (CreateFontsTexture).
+static const ImWchar kRanges[] = {0x0020, 0x00FF, 0x0152, 0x0153, 0x0400, 0x052F, 0x2010, 0x2027, 0};
 static const struct { const char *lang; UiTextId name; } kCjk[] = {
     {"ja", UI_MENU_LANGNAME_JA}, {"ko", UI_MENU_LANGNAME_KO}, {"zh-Hans", UI_MENU_LANGNAME_ZH_HANS},
     {"zh-Hant", UI_MENU_LANGNAME_ZH_HANT},
@@ -415,7 +416,14 @@ static int fonts_up(float scale) {
     uint8_t *data[N] = {};
     ImVector<ImWchar> ranges[N];
     int merged = 0;
-    for (int i = 0; i < N; i++) {
+    // The menu language's font first: the first font merged draws a character that several have, and Chinese text would
+    // take the Japanese shapes.
+    const char *lang = menu_lang();
+    int first = 0;
+    for (int i = 0; i < N; i++)
+        if (!strcmp(kCjk[i].lang, lang)) first = i;
+    for (int k = 0; k < N; k++) {
+        int i = (first + k) % N;
         char path[512];
         uint64_t size = 0;
         if (!plat_font_path(kCjk[i].lang, path, sizeof path) || !(data[i] = plat_file_read(path, &size))) continue;
@@ -429,9 +437,8 @@ static int fonts_up(float scale) {
         merged++;
         ImFontGlyphRangesBuilder b;
         b.AddText(ui_text_in("en", kCjk[i].name));
-        if (!strcmp(kCjk[i].lang, "ko"))
-            for (int id = UI_MENU_FIRST; id <= UI_MENU_LAST_ID; id++)
-                if (ui_text_defined("ko", (UiTextId)id)) b.AddText(ui_text_in("ko", (UiTextId)id));
+        if (!strcmp(kCjk[i].lang, lang))
+            for (int id = UI_MENU_FIRST; id <= UI_MENU_LAST_ID; id++) b.AddText(ui_text_in(lang, (UiTextId)id));
         b.BuildRanges(&ranges[i]);
         ImFontConfig mc;
         mc.MergeMode = true;
@@ -446,6 +453,7 @@ static int fonts_up(float scale) {
     for (uint8_t *d : data) free(d);
     rt_log("menu: font atlas at %.1f px, language names from %d of %d system fonts", 26.0f * scale, merged, (int)N);
     g_font_scale = ok ? scale : 0;
+    g_font_lang = lang;
     return ok;
 }
 
@@ -1025,9 +1033,11 @@ static void row_update(void) {
 static void tab_menu(float scale) {
     opt_begin("##menu", scale);
     if (raiders()) row_update();
-    static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU,
-                                     UI_MENU_LANGNAME_KO};
-    opt_choice("TOTK_MENU_LANG", UI_MENU_MENU_LANG, langs, 4, UI_MENU_MENU_LANG_DESC);
+    static const UiTextId langs[] = {   // in the order of cfg.c's MENU_LANG
+        UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_FR, UI_MENU_LANGNAME_DE, UI_MENU_LANGNAME_ES,
+        UI_MENU_LANGNAME_IT, UI_MENU_LANGNAME_PT_BR, UI_MENU_LANGNAME_RU, UI_MENU_LANGNAME_JA, UI_MENU_LANGNAME_KO,
+        UI_MENU_LANGNAME_ZH_HANS};
+    opt_choice("TOTK_MENU_LANG", UI_MENU_MENU_LANG, langs, sizeof langs / sizeof *langs, UI_MENU_MENU_LANG_DESC);
     static const UiTextId themes[] = {UI_MENU_THEME_DK, UI_MENU_THEME_CLASSIC};
     if (!raiders()) opt_choice("TOTK_MENU_THEME", UI_MENU_THEME, themes, 2, UI_MENU_THEME_DESC);
     opt_end();
@@ -1651,7 +1661,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     uint64_t t0 = plat_now_ns();
     if (!g_ctx_ok) make_context();
     float scale = menu_scale(t->height);
-    if (!vk_up(t) || (g_font_scale != scale && !fonts_up(scale))) {
+    if (!vk_up(t) || ((g_font_scale != scale || g_font_lang != menu_lang()) && !fonts_up(scale))) {
         rt_log("menu: Dear ImGui Vulkan back end set-up failed; the menu stays closed");
         g_failed.store(1);
         set_open(0);
@@ -1801,7 +1811,7 @@ extern "C" int menu_boot_frame(const MenuTarget *t, const MenuBootInfo *b) {
     if (g_failed_flag()) return 0;
     if (!g_ctx_ok) make_context();
     float scale = menu_scale(t->height);
-    if (!vk_up(t) || (g_font_scale != scale && !fonts_up(scale))) {
+    if (!vk_up(t) || ((g_font_scale != scale || g_font_lang != menu_lang()) && !fonts_up(scale))) {
         rt_log("menu: Dear ImGui Vulkan back end set-up failed; the boot screen is skipped");
         g_failed.store(1);
         return 0;

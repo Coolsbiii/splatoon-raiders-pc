@@ -34,7 +34,7 @@ neural-network upscaler is stood in for by FSR 1 EASU.
 
 **Ultrawide.** The F1 menu's *Ultrawide* setting (Screen tab, after a restart) renders 21:9 (2560 x 1080, 3440 x 1440
 or 3840 x 1600) or 32:9 (3072 x 864 or 3840 x 1080) with the camera's view widened; the HUD keeps its 16:9 layout in the middle. Docked mode only. The F1 menu
-is in English, Russian and Korean.
+is in English, French, German, Spanish, Italian, Brazilian Portuguese, Russian, Japanese, Korean and Simplified Chinese.
 
 **The camera slides by itself.** That is the drift of your controller's gyro. Keep the controller still, in the hand or on a
 table, and choose **Calibrate gyro** in the F1 menu's Controls tab; the result is kept for the next start
