@@ -485,6 +485,7 @@ void vk_texture_new_submit(void);                   // a queue submit starts: dr
 uint32_t vk_texture_epoch(void);                    // the write-watch snapshot epoch vk_texture_new_submit started
 VkSampler vk_sampler_by_id(const dpool_ref *pool, int id);
 VkSampler vk_sampler_for(const samp_par *s);        // cached by content
+void vk_sampler_scene_bias(float bias);             // mipmap bias of the scene's textures under DLSS and FSR 3.1
 int vk_sampler_params(const dpool_ref *pool, int id, samp_par *out);
 // DLSS (experimental, NVIDIA on Windows) or FSR 3.1 (Splatoon Raiders) in place of the game's upscaler (vk_dlss.c,
 // upscaler = dlss or fsr3). vk_dlss_wanted: the setting asks for one of them and it has not failed yet.

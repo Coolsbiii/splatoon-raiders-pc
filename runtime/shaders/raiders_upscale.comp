@@ -3,14 +3,15 @@
 // ((x + 0.055) / 1.055)^2.4, so the passes after it receive linear colour. This shader does the same two things: AMD's
 // EASU (ffx/ffx_a.h and ffx/ffx_fsr1.h, MIT, ffx/LICENSE.txt) scales the encoded frame, where its edge detection is
 // meant to work, then the decode writes linear colour. Alpha is the input's, read at the nearest texel. After DLSS or
-// FSR 3.1 (vk_dlss.c) src is their picture, already at the output's size, and only the decode is left.
+// FSR 3.1 (vk_dlss.c) src is their picture, already at the output's size, and only the decode is left; the same when the
+// 3D is drawn at the output's size.
 #version 450
 #extension GL_GOOGLE_include_directive : require
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
 layout(set = 0, binding = 0) uniform sampler2D src;
-layout(set = 0, binding = 1, rgb10_a2) uniform writeonly image2D dst;
+layout(set = 0, binding = 1) uniform writeonly image2D dst;   // rgb10_a2, or r11f_g11f_b10f for some views
 layout(set = 0, binding = 2) uniform sampler2D frame;   // the game's input: src, or what DLSS or FSR 3.1 made src from
 
 layout(push_constant) uniform Params {

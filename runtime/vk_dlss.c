@@ -679,7 +679,10 @@ int vk_dlss_wanted(void) {
     static uint64_t at = UINT64_MAX;
     static int e;
     uint64_t f = frames_now();
-    if (f != at) at = f, e = engine_now();
+    if (f != at) {
+        at = f, e = engine_now();
+        if (!e || f - J.frame > 2) vk_sampler_scene_bias(0);   // nothing enlarges the scene any more
+    }
     return e;
 }
 
@@ -793,6 +796,7 @@ int vk_dlss_record(VkCommandBuffer cb, uint64_t fence, const VkTexImage *in, con
         J.prev_ok = 0, J.depth = VK_NULL_HANDLE;
     }
     next_jitter(w, ow);
+    vk_sampler_scene_bias(temporal ? log2f((float)w / (float)ow) : 0.0f);
     // A summary at the first evaluation and then every 1800 (half a minute of DLSS at 60 fps; the game skips its
     // upscaler, and DLSS with it, while it renders at the output size). The projection's z column shows an off-centre
     // or jittered frustum of the game's own.

@@ -3891,7 +3891,7 @@ static int raiders_upscale(VkExec *ex) {
     VkImageView sv = VK_NULL_HANDLE, tv = VK_NULL_HANDLE;
     uint32_t sw = 0, sh = 0, tw = 0, th = 0;
     VkTexImage in = {0};
-    if (s && t && t->format == VK_FORMAT_A2B10G10R10_UNORM_PACK32) {
+    if (s && t && (t->format == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || t->format == VK_FORMAT_B10G11R11_UFLOAT_PACK32)) {
         sv = get_view(ex, s, &vs, hvs, 2, 0);   // type 2: a 2D texture (res_view_type)
         tv = get_view(ex, t, &vd, hvd, 2, 1);
         if (tv) vk_texture_storage_bound_locked(t);
@@ -3923,7 +3923,7 @@ static int raiders_upscale(VkExec *ex) {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &fi}};
     // The whole input image is the rendered area (see mvk_upscale_cs above), so the view is the image.
-    float pc[8] = {(float)sw, (float)sh, (float)sw, (float)sh, (float)tw, (float)th, (float)temporal, 0};
+    float pc[8] = {(float)sw, (float)sh, (float)sw, (float)sh, (float)tw, (float)th, (float)(temporal || (sw == tw && sh == th)), 0};
     vkCmdBindPipeline(ex->cb, VK_PIPELINE_BIND_POINT_COMPUTE, RU.pipe);
     note_host_pipeline(ex->cb, RU.pipe, 0x5241494445525355ull);   // "RAIDERSU": the upscale stand-in
     rec_push(vk_pipeline_push_fn(), ex->cb, VK_PIPELINE_BIND_POINT_COMPUTE, RU.layout, 0, 3, w);

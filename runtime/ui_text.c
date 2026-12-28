@@ -86,8 +86,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RAIDERS_3D_DESC] = "How large the 3D is drawn, in percent of the resolution on each side, before it is scaled up. "
                                 "The HUD keeps the full resolution. Console is the size the Switch 2 uses (1280 x 720 at "
                                 "1080p). Smaller sizes need less GPU time and look softer; they do not help where the "
-                                "processor is the limit. Full is sharper and much heavier on the GPU. A change to or from "
-                                "Full needs a restart, the others apply immediately.",
+                                "processor is the limit. Full is sharper and much heavier on the GPU. A change to Full "
+                                "needs a restart, the others apply immediately.",
     [UI_MENU_RAIDERS_3D_GAME] = "Console (67 %)", [UI_MENU_RAIDERS_3D_FULL] = "Full (100 %)",
     [UI_MENU_RAIDERS_3D_BALANCED] = "Balanced (59 %)", [UI_MENU_RAIDERS_3D_PERFORMANCE] = "Performance (50 %)",
     [UI_MENU_RAIDERS_3D_ULTRA] = "Ultra performance (33 %)",
@@ -110,7 +110,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                  "several frames: finer detail and steadier edges for a little more GPU time, but fast "
                                  "characters can leave a faint trail. DLSS needs an NVIDIA RTX card and is listed when "
                                  "nvngx_dlss.dll is next to spr-recomp.exe. FSR 1 also scales the picture to a larger "
-                                 "window, unless Bilinear is chosen.",
+                                 "window, unless Bilinear is chosen. At 3D resolution Full, FSR 3.1 and DLSS (as DLAA) "
+                                 "only smooth the edges: the best picture.",
     [UI_MENU_UPSCALER_FSR3] = "AMD FSR 3.1", [UI_MENU_UPSCALER_DLSS] = "NVIDIA DLSS",
     [UI_MENU_ASPECT] = "Fit picture to window",
     [UI_MENU_ASPECT_DESC] = "When the window's shape differs from the game resolution's (a 16:9 picture on a 21:9 "
@@ -482,7 +483,7 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
                                 "увеличивается. Интерфейс остаётся в полном разрешении. «Как на консоли» — размер Switch 2 "
                                 "(1280 × 720 при 1080p). Меньшие размеры разгружают GPU, но картинка мягче; если всё "
                                 "упирается в процессор, они не помогут. Полное чётче, но намного тяжелее для GPU. Переход на "
-                                "него и с него — после перезапуска, остальные применяются сразу.",
+                                "него — после перезапуска, остальные применяются сразу.",
     [UI_MENU_RAIDERS_3D_GAME] = "Как на консоли (67 %)", [UI_MENU_RAIDERS_3D_FULL] = "Полное (100 %)",
     [UI_MENU_RAIDERS_3D_BALANCED] = "Баланс (59 %)", [UI_MENU_RAIDERS_3D_PERFORMANCE] = "Производительность (50 %)",
     [UI_MENU_RAIDERS_3D_ULTRA] = "Ультрапроизводительность (33 %)",
@@ -506,7 +507,8 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
                                  "кадров: больше деталей и устойчивее края ценой небольшой нагрузки на GPU, но за быстрыми "
                                  "персонажами может оставаться слабый шлейф. Для DLSS нужна NVIDIA RTX; пункт появляется, "
                                  "когда nvngx_dlss.dll лежит рядом с spr-recomp.exe. До большего окна картинку растягивает "
-                                 "FSR 1, если не выбрано билинейное.",
+                                 "FSR 1, если не выбрано билинейное. При полном разрешении 3D FSR 3.1 и DLSS (как DLAA) "
+                                 "только сглаживают края: лучшая картинка.",
     [UI_MENU_UPSCALER_FSR3] = "AMD FSR 3.1", [UI_MENU_UPSCALER_DLSS] = "NVIDIA DLSS",
     [UI_MENU_ASPECT] = "Подгонка картинки под окно",
     [UI_MENU_ASPECT_DESC] = "Когда форма окна отличается от разрешения игры (картинка 16:9 на экране 21:9): сохранить "
@@ -874,7 +876,7 @@ static const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_RAIDERS_3D_DESC] = "3D를 그리는 크기로, 해상도의 각 변에 대한 백분율이며 그린 뒤 확대합니다. HUD는 전체 해상도를 유지합니다. "
                                 "콘솔은 Switch 2와 같은 크기입니다(1080p에서 1280 x 720). 더 작은 크기는 GPU 시간이 적게 들지만 "
                                 "화면이 부드러워지며, 프로세서가 한계일 때는 도움이 되지 않습니다. 전체는 더 선명하지만 GPU 부담이 "
-                                "훨씬 큽니다. 전체로 바꾸거나 되돌리려면 재시작해야 하고, 나머지는 즉시 적용됩니다.",
+                                "훨씬 큽니다. 전체로 바꾸려면 재시작해야 하고, 나머지는 즉시 적용됩니다.",
     [UI_MENU_RAIDERS_3D_GAME] = "콘솔 (67 %)", [UI_MENU_RAIDERS_3D_FULL] = "전체 (100 %)",
     [UI_MENU_RAIDERS_3D_BALANCED] = "균형 (59 %)", [UI_MENU_RAIDERS_3D_PERFORMANCE] = "성능 (50 %)",
     [UI_MENU_RAIDERS_3D_ULTRA] = "울트라 성능 (33 %)",
@@ -893,7 +895,8 @@ static const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_UPSCALER_3D] = "업스케일러",
     [UI_MENU_UPSCALER_3D_DESC] = "3D를 해상도에 맞게 확대하는 방식입니다. FSR 3.1과 DLSS는 여러 프레임을 모아 화면을 만들어 GPU를 조금 더 쓰는 대신 "
                                  "디테일이 세밀하고 가장자리가 안정적이지만, 빠른 캐릭터 뒤에 옅은 잔상이 남을 수 있습니다. DLSS는 NVIDIA RTX가 필요하며 "
-                                 "nvngx_dlss.dll이 spr-recomp.exe 옆에 있을 때 표시됩니다. 더 큰 창으로는 바이리니어를 고르지 않는 한 FSR 1이 확대합니다.",
+                                 "nvngx_dlss.dll이 spr-recomp.exe 옆에 있을 때 표시됩니다. 더 큰 창으로는 바이리니어를 고르지 않는 한 FSR 1이 확대합니다. "
+                                 "3D 해상도가 전체이면 FSR 3.1과 DLSS(DLAA)는 가장자리만 다듬으며, 화질이 가장 좋습니다.",
     [UI_MENU_UPSCALER_FSR3] = "AMD FSR 3.1", [UI_MENU_UPSCALER_DLSS] = "NVIDIA DLSS",
     [UI_MENU_ASPECT] = "창에 화면 맞추기",
     [UI_MENU_ASPECT_DESC] = "창의 비율이 게임 해상도와 다를 때(21:9 화면의 16:9 영상): 검은 여백으로 영상 비율을 "

@@ -853,7 +853,7 @@ static void tab_screen(float scale) {
         }
         add("game", UI_MENU_RAIDERS_3D_GAME), add("full", UI_MENU_RAIDERS_3D_FULL);
         opt_choice_list("TOTK_RAIDERS_3D", UI_MENU_RAIDERS_3D, mode, mode_name, n, UI_MENU_RAIDERS_3D_DESC, -1,
-                        !strcmp(now, "full") == !raiders_scene_full() ? menu_text(UI_MENU_AFTER_RESTART) : nullptr);
+                        !strcmp(now, "full") && !raiders_scene_full() ? menu_text(UI_MENU_AFTER_RESTART) : nullptr);
         // resolution.c raiders_wide_init: a wide output in the game's own resolution table, the cameras widened
         static const char *const wide_vals[] = {"off", "21:9", "3440x1440", "3840x1600", "3840x1620", "32:9", "3840x1080"};
         const char *wide_names[] = {menu_text(UI_MENU_OFF), "21:9 (2560 x 1080)", "21:9 (3440 x 1440)",

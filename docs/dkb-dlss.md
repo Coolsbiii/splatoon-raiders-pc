@@ -9,8 +9,9 @@ F1 > Screen > *Upscaler* (`upscaler`), live:
 - `dlss`: NVIDIA DLSS, an RTX card on Windows. Copy `nvngx_dlss.dll` (from a game that has it, or NVIDIA's DLSS SDK, 310.5 or
   later) next to `spr-recomp.exe` and restart; the menu then lists it. SPR Recomp does not ship the file.
 
-They work where the game's upscaler runs, so not with the 3D resolution on *Full*. The jitter, the depth, the camera motion vectors
-and the history rules are those described below; what differs:
+With the 3D resolution on *Full* the game's upscaler runs from the output's size to the same size (`raiders_3d.c`), so DLSS
+becomes DLAA and FSR 3.1 its native mode. The jitter, the depth, the camera motion vectors and the history rules are those
+described below; what differs:
 
 - The camera block of vertex bank c3 is 0x3040 bytes long and starts with the same rows (near 0.2, far 2000).
 - The game's upscaler decodes sRGB at its end, so both engines write an image of their own and
@@ -20,8 +21,11 @@ and the history rules are those described below; what differs:
   own, and FSR 3.1 tore the player's character apart. The mask marks where the last frame, moved by the vectors, does not look like
   this one. DLSS does without.
 - FSR 3.1 sharpens its picture by `sharpness`.
+- The scene's textures are sampled for the output's size: a mipmap bias of log2(input / output) on filtered samplers that
+  repeat (`vk_texture.c` `vk_sampler_scene_bias`), while one of the two runs.
 
-GPU time in the hub, 1280x720 to 1920x1080 on an RTX 4070: FSR 1 0.10 ms, FSR 3.1 0.55 ms, DLSS (preset M) 1.32 ms.
+GPU time in the hub, 1280x720 to 1920x1080 on an RTX 4070: FSR 1 0.10 ms, FSR 3.1 0.55 ms, DLSS (preset M) 1.32 ms. At 1920x1080 to
+1920x1080 (*Full*): FSR 3.1 0.76 ms, DLAA 2.5 ms.
 
 ## Donkey Kong Bananza
 
