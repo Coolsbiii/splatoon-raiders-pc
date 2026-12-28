@@ -62,6 +62,23 @@ class OwnRomfs(unittest.TestCase):
                     p.unlink()
             self.assertEqual((dst / 'Shader' / 'a.bin').read_bytes(), b'shader')
 
+    def test_romfs_in_use_stays_whole(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            romfs, part = Path(tmp) / 'SPR' / 'romfs', Path(tmp) / 'SPR' / R.NUP_PART
+            for root, content in ((romfs, b'old'), (part / 'romfs', b'new')):
+                (root / 'Pack').mkdir(parents=True)
+                for name in 'abc':
+                    (root / 'Pack' / name).write_bytes(content)
+            if os.name == 'nt':   # elsewhere a folder with open files moves
+                with (romfs / 'Pack' / 'b').open('rb'), self.assertRaises(R.InstallError) as refused:   # the game runs
+                    R.replace_romfs(romfs, part)
+                self.assertEqual(refused.exception.id, 'compile.exe_in_use')
+                self.assertEqual([p.read_bytes() for p in sorted((romfs / 'Pack').iterdir())], [b'old'] * 3)
+            R.replace_romfs(romfs, part)
+            self.assertEqual([p.read_bytes() for p in sorted((romfs / 'Pack').iterdir())], [b'new'] * 3)
+
     def test_update_uses_own_romfs_when_dump_is_gone(self):
         import tempfile
         from types import SimpleNamespace
