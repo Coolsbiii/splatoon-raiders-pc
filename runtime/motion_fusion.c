@@ -63,6 +63,7 @@ struct MotionFusion {
     int calib_n;
     double saved[3];             // the bias last handed out or set
     int fresh;                   // ... and motion_bias_take has not returned it yet
+    double tilt;                 // radians, motion_tilt_set
 };
 
 MotionFusion *motion_new(void) {
@@ -87,6 +88,7 @@ MotionFusion *motion_global(void) {
 }
 
 static double norm3(const double v[3]) { return sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+static double dot3(const double a[3], const double b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 static void cross3(const double a[3], const double b[3], double out[3]) {
     out[0] = a[1] * b[2] - a[2] * b[1];
     out[1] = a[2] * b[0] - a[0] * b[2];
@@ -274,15 +276,19 @@ void motion_feed(MotionFusion *m, const double acc[3], const double raw_gyro[3],
         memset(m->angle, 0, sizeof m->angle);
         m->restart = 0;
     } else integrate(m->R, gyro, acc, dt, m->bias);
+    // The game sees a controller lying flat when the real one is raised by the tilt: its y and z axes are the real ones
+    // turned about x. Only the output turns, so the bias and the fusion stay the real sensor's.
+    double c = cos(m->tilt), sn = sin(m->tilt);
+    const double Q[3][3] = {{1, 0, 0}, {0, c, -sn}, {0, sn, c}};
     MotionState *s = &m->ring[m->produced % MOTION_RING];
     *s = (MotionState){.delta_ns = (int64_t)(dt * 1e9), .sampling = (int64_t)m->produced + 1, .attributes = 1};
     for (int i = 0; i < 3; i++) {
-        double rps = gyro[i] / (2 * M_PI);
+        double rps = dot3(Q[i], gyro) / (2 * M_PI);
         m->angle[i] += rps * dt;
-        s->acc[i] = (float)acc[i];
+        s->acc[i] = (float)dot3(Q[i], acc);
         s->gyro[i] = (float)rps;
         s->angle[i] = (float)m->angle[i];
-        for (int j = 0; j < 3; j++) s->dir[i * 3 + j] = (float)m->R[j][i];   // direction i = controller axis i in the reference frame
+        for (int j = 0; j < 3; j++) s->dir[i * 3 + j] = (float)dot3(m->R[j], Q[i]);   // direction i = controller axis i in the reference frame
     }
     m->produced++;
     plat_mutex_unlock(&m->lock);
@@ -299,6 +305,12 @@ int motion_read(MotionFusion *m, MotionState *out, int max, uint64_t now) {
     }
     plat_mutex_unlock_shared(&m->lock);
     return n;
+}
+
+void motion_tilt_set(MotionFusion *m, double rad) {
+    plat_mutex_lock(&m->lock);
+    m->tilt = rad;
+    plat_mutex_unlock(&m->lock);
 }
 
 void motion_restart(MotionFusion *m) {
