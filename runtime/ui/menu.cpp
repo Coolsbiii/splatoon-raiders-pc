@@ -53,6 +53,7 @@ double frame_step_limit_hz(void);
 int frame_step_realtime(void);
 int rt_patch_set(const char *name);
 int ov_amiibo_dir(char *buf, size_t n);
+int raiders_outfits(int unlock);
 extern const int rt_game_version;
 extern const char rt_game_target[];   // build target: dkb100, dkb458752 or a TotK one
 // fs.h (romfs.c): romfs-patches-xbox was next to romfs-index.bin at start, and was loaded.
@@ -846,6 +847,16 @@ static void tab_screen(float scale) {
     opt_end();
 }
 
+// A button's result shown in its value for a few seconds: 1 done (done_text), -1 failed.
+struct ActionNote { uint64_t until; int result; };
+
+static const char *action_value(const ActionNote &a, UiTextId done_text) {
+    if (!a.result || plat_now_ns() > a.until) return "";
+    return menu_text(a.result > 0 ? done_text : UI_MENU_ACTION_FAILED);
+}
+
+static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 3000000000ull, ok ? 1 : -1}; }
+
 static void tab_game(float scale) {
     opt_begin("##game", scale);
     if (!raiders()) {   // the frame limit and the clock follow Bananza's timing patch
@@ -861,6 +872,11 @@ static void tab_game(float scale) {
         const char *v = cfg_value("TOTK_RAIDERS_TICK");
         int cur = !strcmp(v, "1") ? 1 : !strcmp(v, "0") || !strcasecmp(v, "false") || !strcasecmp(v, "no") ? 0 : -1;
         opt_choice_list("TOTK_RAIDERS_TICK", UI_MENU_RAIDERS_TICK, vals, names, 2, UI_MENU_RAIDERS_TICK_DESC, cur);
+    }
+    if (raiders()) {   // raiders_outfits.c
+        static ActionNote note;
+        const char *state = raiders_outfits(0) == 2 ? menu_text(UI_MENU_OUTFITS_DONE) : action_value(note, UI_MENU_OUTFITS_DONE);
+        if (opt_button("##outfits", UI_MENU_OUTFITS, UI_MENU_OUTFITS_DESC, state)) action_done(note, raiders_outfits(1) == 2);
     }
     row_game_lang();
     static const UiTextId mode[] = {UI_MENU_MODE_DOCKED, UI_MENU_MODE_HANDHELD};
@@ -1042,16 +1058,6 @@ static void reset_all(void) {
     opt_save_soon();
     rt_log("menu: reset %d settings to their defaults", done);
 }
-
-// A button's result shown in its value for a few seconds: 1 done (done_text), -1 failed.
-struct ActionNote { uint64_t until; int result; };
-
-static const char *action_value(const ActionNote &a, UiTextId done_text) {
-    if (!a.result || plat_now_ns() > a.until) return "";
-    return menu_text(a.result > 0 ? done_text : UI_MENU_ACTION_FAILED);
-}
-
-static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 3000000000ull, ok ? 1 : -1}; }
 
 static void tab_advanced(float scale) {
     static ActionNote copy_note, log_note;
