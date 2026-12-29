@@ -395,6 +395,7 @@ def collect_licenses(out):
         (ROOT / 'third_party' / 'renhdrum' / 'NOTICE', 'RenHDrum-NOTICE.txt'),
         (unpack('zstd') / 'ucrt64' / 'share' / 'licenses' / 'zstd' / 'LICENSE', 'zstd-LICENSE.txt'),
         (ROOT / 'runtime' / 'shaders' / 'ffx' / 'LICENSE.txt', 'FidelityFX-FSR-LICENSE.txt'),
+        (ROOT / 'runtime' / 'third_party' / 'monocypher' / 'LICENCE.md', 'Monocypher-LICENCE.md'),
     ]
     if GAME == 'totk':
         pairs.append((MAIN_ROOT / 'refs' / 'MacNativeGames' / 'LICENSE', 'MacNativeGames-LICENSE.txt'))
@@ -518,12 +519,40 @@ def build_launcher(out, llvm):
 
 # ---- checks ----------------------------------------------------------------------------------------------------------
 
+# net/ of a package: the project's own network helpers with their guides. Valve's and Epic's libraries never travel in
+# it (the player adds the first, the game downloads the second), and neither do the values of an Epic product: every
+# group registers its own, so an eos_config.ini in the --net folder is left out.
+# built_from.txt beside each helper is for this check only and stays here.
+NET_FILES = {'net/steam/spr-steam-bridge.exe', 'net/steam/steam_appid.txt', 'net/steam/READ ME.txt',
+             'net/eos/spr-eos-bridge.exe', 'net/eos/eos_config.example.ini', 'net/eos/READ ME.txt'}
+NET_OF_REPO = {'READ ME.txt': 'player_guide.txt', 'eos_config.example.ini': 'eos_config.example.ini'}   # tools/<name>_bridge/
+
+
+def build_net(out, net):
+    """net/ from the folder --net names (steam/ and eos/): only NET_FILES are taken."""
+    for name in sorted(NET_FILES):
+        _, service, file = name.split('/')
+        src = ROOT / 'tools' / f'{service}_bridge' / NET_OF_REPO[file] if file in NET_OF_REPO else net / service / file
+        if not src.is_file():
+            sys.exit(f'{src}: missing, build the network helpers first')
+        if file.endswith('.exe'):
+            sources = (ROOT / 'tools' / f'{service}_bridge' / f'spr_{service}_bridge.cpp',
+                       ROOT / 'runtime' / 'platform' / 'steam_bridge_proto.h', src)
+            note = net / service / 'built_from.txt'   # tools/<name>_bridge/build_*.ps1
+            if not note.is_file() or note.read_text().split() != [hashlib.sha256(p.read_bytes()).hexdigest() for p in sources]:
+                sys.exit(f'{src}: not built from this source, run tools/{service}_bridge/build_{service}_bridge.ps1 again')
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, out / name)
+
+
 def check_folder(out):
     """check_content over every file of the release folder; a hit stops the build."""
     bad = []
     for p in sorted(out.rglob('*')):
         if p.is_file():
-            bad += [f'{p.relative_to(out)}: {problem}' for problem in check_content.problems_for(p, allow_large=True)]
+            allowed = {'blocked executable or proprietary SDK file name'} if p.relative_to(out).as_posix() in NET_FILES else set()
+            bad += [f'{p.relative_to(out)}: {problem}' for problem in check_content.problems_for(p, allow_large=True)
+                    if problem not in allowed]
     if bad:
         sys.exit('game-derived content in the release folder:\n' + '\n'.join(bad))
     print(f'check_content: {sum(1 for p in out.rglob("*") if p.is_file())} files, no hit')
@@ -615,6 +644,7 @@ def main():
     ap.add_argument('--out', type=Path, help='release folder (replaced); default build/release/SPR-Setup or DKB-Setup')
     ap.add_argument('--zip', type=Path, nargs='?', const=True,
                     help='also write the folder as this zip; a bare --zip means <name>-<version>-windows.zip beside it')
+    ap.add_argument('--net', type=Path, help='folder with steam/ and eos/: ships the network helpers built beforehand')
     ap.add_argument('--prove', action='store_true', help='only run the compile-and-probe check on an existing folder')
     args = ap.parse_args()
     global GAME
@@ -642,6 +672,8 @@ def main():
     build_sources(out)
     build_launcher(out, llvm)
     collect_licenses(out)
+    if args.net:
+        build_net(out, args.net.resolve())
     check_folder(out)
     check_bundle(out)
     sizes(out)
