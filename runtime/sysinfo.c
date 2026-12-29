@@ -10,6 +10,7 @@
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
+#include "net_settings.h"
 #include "platform/platform.h"
 #include "sysinfo.h"
 
@@ -53,6 +54,22 @@ static void put(Out *o, const char *fmt, ...) {
 }
 
 static void put_setting(const char *key, const char *value, int from_env, void *ctx) {
+    static const char *const hidden[] = {
+        "AMIIBO", "GYRO_BIAS", "LAN_ADDR", "STEAM_BRIDGE", "XLATE", "RDOC_DLL", "ROMFS_INDEX", "EXEFS", "ROMFS",
+        "MODS", "ROMFS_MODS", "ROMFS_PATCHES", "SHARED_FONTS", "INPUT_RECORD", "INPUT_SCRIPT", "MENU_TEST_SET",
+        "CRIT_OUT", "PROFILE", "PROBE_MOVIE", "PROBE_MOVIE_SHOT", "PIPELINE_CACHE", "SHADER_CACHE", "SPV_OVERRIDE",
+        "NGX_CORE", "AOC_SOURCE", "LIVE_INPUT", "PROBE_CFG_INI", "SHADER_DUMP", "SHADER_FAILURE_DUMP",
+    };
+    const char *k = !strncmp(key, "DKB_", 4) ? key + 4 : key;
+    size_t n = strlen(k);
+    const char *net_v = net_online_report(k, value);
+    if (!strncmp(k, "DIRECT_", 7)) value = net_direct_report(k, value);
+    else if (net_v) value = net_v;
+    else if (!cfg_is_known(k) || (n >= 4 && !strcmp(k + n - 4, "_DIR")) || !strncmp(k, "EOS_", 4))
+        value = "(set)";   // a path, or something private under a name this program does not know
+    else
+        for (size_t i = 0; i < sizeof hidden / sizeof *hidden; i++)
+            if (!strcmp(k, hidden[i])) value = "(set)";
     put(ctx, from_env ? "  TOTK_%s=%s (environment)\n" : "  %s = %s\n", key, value);
 }
 

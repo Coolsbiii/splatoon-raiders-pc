@@ -1230,7 +1230,19 @@ int plat_stderr_path(char *out, size_t cap) {
 
 // ---- desktop
 
-int plat_clipboard_set(const char *utf8) {
+// The marks other programs look for: Windows' own history and the copy it sends to the player's other devices, and
+// clipboard managers.
+static void clipboard_mark_private(void) {
+    static const wchar_t *const formats[] = {L"ExcludeClipboardContentFromMonitorProcessing", L"CanIncludeInClipboardHistory",
+                                             L"CanUploadToCloudClipboard"};
+    for (int i = 0; i < 3; i++) {
+        UINT id = RegisterClipboardFormatW(formats[i]);
+        HGLOBAL no = id ? GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(DWORD)) : NULL;
+        if (no && !SetClipboardData(id, no)) GlobalFree(no);
+    }
+}
+
+static int clipboard_put(const char *utf8, int private) {
     int n = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, NULL, 0);
     if (n <= 0) return 0;
     HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, (SIZE_T)n * sizeof(wchar_t));
@@ -1244,10 +1256,39 @@ int plat_clipboard_set(const char *utf8) {
     int ok = 0;
     if (OpenClipboard(owner)) {
         ok = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, mem) != NULL;
+        if (ok && private) clipboard_mark_private();
         CloseClipboard();
     }
     if (owner) DestroyWindow(owner);
     if (!ok) GlobalFree(mem);   // after a successful SetClipboardData the system owns it
+    return ok;
+}
+
+int plat_clipboard_set(const char *utf8) { return clipboard_put(utf8, 0); }
+int plat_clipboard_set_private(const char *utf8) { return clipboard_put(utf8, 1); }
+
+int plat_clipboard_get(char *out, size_t cap) {
+    if (!out || !cap) return 0;
+    out[0] = 0;
+    if (!OpenClipboard(NULL)) return 0;
+    int ok = 0;
+    HANDLE h = GetClipboardData(CF_UNICODETEXT);
+    SIZE_T bytes = h ? GlobalSize(h) : 0;
+    const wchar_t *w = (h && bytes >= sizeof(wchar_t)) ? GlobalLock(h) : NULL;
+    if (w) {
+        size_t max_w = bytes / sizeof(wchar_t);
+        size_t wlen = wcsnlen(w, max_w);
+        if (wlen > 0 && wlen < max_w && wlen <= 1024) {
+            int n = WideCharToMultiByte(CP_UTF8, 0, w, (int)wlen, NULL, 0, NULL, NULL);
+            if (n > 0 && (size_t)n < cap && WideCharToMultiByte(CP_UTF8, 0, w, (int)wlen, out, n, NULL, NULL) == n) {
+                out[n] = 0;
+                ok = 1;
+            }
+        }
+        GlobalUnlock(h);
+    }
+    CloseClipboard();
+    if (!ok) out[0] = 0;
     return ok;
 }
 
@@ -1587,14 +1628,76 @@ PlatChild *plat_child_start(const char *exe, const char *arg, uint32_t *err) {
     SetHandleInformation(in_w, HANDLE_FLAG_INHERIT, 0);
     SetHandleInformation(out_r, HANDLE_FLAG_INHERIT, 0);
     HANDLE nul = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
-    STARTUPINFOW si = {.cb = sizeof si, .dwFlags = STARTF_USESTDHANDLES, .hStdInput = in_r, .hStdOutput = out_w,
-                       .hStdError = nul != INVALID_HANDLE_VALUE ? nul : out_w};
+    if (nul == INVALID_HANDLE_VALUE) {
+        DWORD e = GetLastError();
+        CloseHandle(in_r), CloseHandle(out_w);
+        ReleaseSRWLockExclusive(&spawn);
+        CloseHandle(in_w), CloseHandle(out_r);
+        if (err) *err = e;
+        return NULL;
+    }
+    HANDLE inherit_list[3] = {in_r, out_w, nul};
+    DWORD inherit_count = 3;
+    STARTUPINFOEXW si = {0};
+    si.StartupInfo.cb = sizeof si;
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput = in_r;
+    si.StartupInfo.hStdOutput = out_w;
+    si.StartupInfo.hStdError = nul;
+#ifndef PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY
+#define PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY 0x00020007u
+#endif
+#ifndef PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_PREFER_SYSTEM32_ALWAYS_ON
+#define PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_PREFER_SYSTEM32_ALWAYS_ON (0x00000001ULL << 60)
+#endif
+    // Restrict inherited handles to the child's own stdio pipes and force System32-first DLL search so an
+    // unexpected DLL placed beside a helper (e.g., winmm.dll / bcrypt.dll) cannot hijack OS imports.
+    DWORD64 policy = PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_PREFER_SYSTEM32_ALWAYS_ON;
+    LPPROC_THREAD_ATTRIBUTE_LIST attr = NULL;
+    SIZE_T attr_size = 0;
+    InitializeProcThreadAttributeList(NULL, 2, 0, &attr_size);
+    int attr_ok = 0;
+    if (attr_size) {
+        attr = malloc(attr_size);
+        if (attr && InitializeProcThreadAttributeList(attr, 2, 0, &attr_size)) {
+            if (UpdateProcThreadAttribute(attr, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit_list,
+                                          inherit_count * sizeof(HANDLE), NULL, NULL)) {
+                // Mitigation policy requires Windows 10 1607+; continue with HANDLE_LIST alone if rejected.
+                UpdateProcThreadAttribute(attr, 0, PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY, &policy, sizeof policy,
+                                          NULL, NULL);
+                si.lpAttributeList = attr;
+                attr_ok = 1;
+            } else {
+                DeleteProcThreadAttributeList(attr);
+                free(attr);
+                attr = NULL;
+            }
+        } else {
+            free(attr);
+            attr = NULL;
+        }
+    }
+    if (!attr_ok) {
+        DWORD e = GetLastError();
+        CloseHandle(in_r);
+        CloseHandle(out_w);
+        CloseHandle(nul);
+        ReleaseSRWLockExclusive(&spawn);
+        CloseHandle(in_w), CloseHandle(out_r);
+        if (err) *err = e;
+        return NULL;
+    }
     PROCESS_INFORMATION pi;
-    BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+    BOOL ok = CreateProcessW(we, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT,
+                             NULL, NULL, &si.StartupInfo, &pi);
     DWORD e = GetLastError();
+    if (attr) {
+        DeleteProcThreadAttributeList(attr);
+        free(attr);
+    }
     CloseHandle(in_r);
     CloseHandle(out_w);
-    if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
+    CloseHandle(nul);
     ReleaseSRWLockExclusive(&spawn);
     if (!ok) {
         CloseHandle(in_w), CloseHandle(out_r);
@@ -1610,6 +1713,10 @@ PlatChild *plat_child_start(const char *exe, const char *arg, uint32_t *err) {
     }
     c->proc = pi.hProcess, c->in = in_w, c->out = out_r;
     return c;
+}
+
+void plat_child_kill(PlatChild *c) {
+    if (c) TerminateProcess(c->proc, 1);
 }
 
 void plat_child_stop(PlatChild *c) {

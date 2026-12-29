@@ -38,9 +38,9 @@ static const char *const known[] = {
     "BIND_ZL", "BIND_ZR", "BLOCK_VIEWS_3D", "BC_COPY_BUFFER", "BOOT_SCREEN", "CAMERA_SENS_X", "CAMERA_SENS_Y", "CLOTH_REALTIME", "CUBE_BLOCK_VIEWS", "DEMOTE", "COLOR_BRIGHTNESS", "COLOR_CONTRAST", "COLOR_GAMMA", "COLOR_PRESET", "COLOR_SATURATION", "CORE_DIAG", "CRIT", "CRUMB_BIND", "CRIT_OUT", "DESC_TEMPLATE", "DEVICE_PROFILE", "DRAW_PROFILE", "DUMP", "DUMP_BUF", "DUMP_DIR", "DUMP_LOG", "DUMP_MIN_DRAWS", "DUMP_PAIR", "DUMP_SKIP_RUNS", "DUMP_TEX", "DUMP_UBO", "DUMP_VBUF", "DYN_UBO",
     "EXEFS", "EXPERIMENTAL_GEOMETRY", "FEEDBACK", "FEEDBACK_SNAP", "FEEDBACK_SNAP_AREA", "FIXED_STEP", "FIX_C0", "FIX_INDIRECT_RESET", "FIX_SCREEN_UV", "FIX_VS_FAULT", "FIX_ZERO", "FLIGHT", "FLIGHT_AT", "FLIGHT_DIR", "FLIGHT_FRAMES", "FLIGHT_SPIKE_MS",
     "FLIGHT_THUMBS", "FMZ", "FMZ_SEL", "FOV", "FOV_PATCH", "FPS60", "FPS_LIMIT", "FRAME_GEN", "FREEZE_IDLE", "FREE_CORES", "FULLSCREEN", "GPL", "GPL_DRAW_BUILD", "GPU",
-    "GPU_INDEX", "GPU_NAME", "GYRO_BIAS", "HDR", "HDR_GAME_NITS", "HDR_NATIVE", "HDR_PEAK_NITS", "HDR_SHOULDER", "HDR_TRACE", "HDR_UI_NITS", "HIGHFPS_FIX", "HOST_PROPS_CACHE", "INPUT", "INPUT_RECORD", "INPUT_SCRIPT", "LANG", "LIB_PREBUILD",
+    "GPU_INDEX", "GPU_NAME", "GYRO_BIAS", "HDR", "HDR_GAME_NITS", "HDR_NATIVE", "HDR_PEAK_NITS", "HDR_SHOULDER", "HDR_TRACE", "HDR_UI_NITS", "HIGHFPS_FIX", "HOST_PROPS_CACHE", "INPUT", "INPUT_RECORD", "INPUT_SCRIPT", "LANG", "LAN_ADDR", "LAN_MOCK_LOBBY", "LAN_MOCK_PEER", "LAN_MOCK_PORTS", "NET_TRANSPORT", "STEAM_BRIDGE", "STEAM_LOBBY", "EOS_BRIDGE", "EOS_LOBBY", "DIRECT_BRIDGE", "DIRECT_CONFIRM", "DIRECT_LOBBY", "DIRECT_POPUP", "DIRECT_PORT", "DIRECT_SQUAD", "LIB_PREBUILD",
     "LIB_PREBUILD_KEEP", "LIB_PREBUILD_THREADS", "LIST_RESTART", "LOCALE", "LOD_GUARD", "MEMORY", "MEM_REPORT", "MENU_LANG", "MENU_THEME", "MENU_TEST",
-    "MENU_TEST_DIR", "MENU_TEST_SET", "MINIMAL_LAYOUT", "MIRROR_GAP", "MODS", "MOTION", "MOUSE_CAMERA", "MOUSE_INVERT_Y", "MOUSE_SENS", "RAIDERS_MOUSE", "MOVIE_HOST", "MOVIE_PACE", "MVK_UPSCALE_BLIT", "NAN_GUARD", "RAIDERS_3D", "RAIDERS_RES", "RAIDERS_SKIP_880", "RAIDERS_TICK", "RAIDERS_TICK_SLOW", "RAIDERS_WIDE", "NATIVE_GS", "NX2_READ_NOWAIT",
+    "MENU_TEST_DIR", "MENU_TEST_SET", "MINIMAL_LAYOUT", "MIRROR_GAP", "MODS", "MOTION", "MOUSE_CAMERA", "MOUSE_INVERT_Y", "MOUSE_SENS", "RAID_WAIT", "RAIDERS_MOUSE", "MOVIE_HOST", "MOVIE_PACE", "MVK_UPSCALE_BLIT", "NAN_GUARD", "RAIDERS_3D", "RAIDERS_RES", "RAIDERS_SKIP_880", "RAIDERS_TICK", "RAIDERS_TICK_SLOW", "RAIDERS_WIDE", "NATIVE_GS", "NX2_READ_NOWAIT",
     "NVN2_MODE_TRACE", "NVN2_MODE_TRACE_START_MS", "NVN2_MODE_TRACE_DURATION_MS", "ONE_PER_CORE", "OPERATION_MODE", "OUTPUT_RES", "PAD_LAYOUT", "PATCH_OUTPUT", "PATCH_SCENE", "PERF_OVERLAY", "PERF_SLOW_GPU_MS", "PERF_SLOW_MS", "PIPELINE_CACHE", "PIPE_MEMO", "PIPE_PREBUILD", "PIPE_SKIP", "PIPE_SYNC", "PIPE_WAIT", "POOL_FINI_WAIT", "POOL_LAZY",
     "PRESENT_HOLD", "PRESENT_SHOTS", "PRESENT_SHOTS_DIR", "PREWARM_XLATE", "PROBE_MOVIE", "PROBE_MOVIE_SHOT", "PROFILE", "PROFILE_CHAINS", "PROFILE_DIR", "PROFILE_FRAMES",
     "PROFILE_MAIN", "PROFILE_RENDER", "PROFILE_REPLAY", "PUSH_SKIP", "PUSH_STAGE", "RDOC", "RDOC_DIR", "RDOC_DLL", "REALTIME", "REC_BEGIN", "REC_END", "REEXEC",
@@ -90,6 +90,9 @@ static const struct { const char *key, *section; } sections[] = {
     {"WB_FENCE_LIMIT", "diagnostics"}, {"WB_EXACT", "diagnostics"}, {"NX2_READ_NOWAIT", "diagnostics"},
     {"NVN2_MODE_TRACE", "diagnostics"}, {"HDR_TRACE", "diagnostics"}, {"HDR_SHOULDER", "diagnostics"},
     {"NVN2_MODE_TRACE_START_MS", "diagnostics"}, {"NVN2_MODE_TRACE_DURATION_MS", "diagnostics"},
+    {"NET_TRANSPORT", "diagnostics"}, {"STEAM_LOBBY", "diagnostics"}, {"EOS_LOBBY", "diagnostics"},
+    {"DIRECT_LOBBY", "diagnostics"}, {"DIRECT_PORT", "diagnostics"}, {"DIRECT_CONFIRM", "diagnostics"}, {"RAID_WAIT", "diagnostics"},
+    {"DIRECT_POPUP", "diagnostics"}, {"DIRECT_SQUAD", "diagnostics"},
 };
 
 // The settings the menu shows: the value in effect when the key is unset, and what the key accepts. The only place a
@@ -139,7 +142,14 @@ static const CfgMeta metas[] = {
     {"RUMBLE_TRIGGERS", "0", "0|1", LIVE}, {"ADAPTIVE_TRIGGERS", "light", "off|light|strong", LIVE}, {"PAD_LAYOUT", "auto", "auto|nintendo|xbox|xbox_prompts|pc_prompts|ps_prompts", LIVE},
     {"STICK_DEADZONE", "8", "0..50", LIVE}, {"CAMERA_SENS_X", "100", "10..300", LIVE}, {"CAMERA_SENS_Y", "100", "10..300", LIVE}, {"MOUSE_CAMERA", "0", "0|1", LIVE}, {"MOUSE_SENS", "1", "0..10", LIVE}, {"MOUSE_INVERT_Y", "0", "0|1", LIVE},
     {"MENU_LANG", "", "en|ru|ko", LIVE}, {"MENU_THEME", "dk", "dk|classic", LIVE}, {"UPDATE_CHECK", "1", "0|1", LIVE},   // updater.c
+    // Network
+    {"NET_TRANSPORT", "lan", "lan|steam|eos|direct", LIVE},
+    {"STEAM_LOBBY", "ask", "ask|auto|friends|invite|join", LIVE},
+    {"EOS_LOBBY", "ask", "ask|host|join", LIVE},
+    {"DIRECT_LOBBY", "ask", "ask|host|join", LIVE}, {"DIRECT_PORT", "28472", "1024..65535", LIVE},   // lan_direct_bridge.c
+    {"DIRECT_CONFIRM", "1", "0|1", LIVE}, {"DIRECT_POPUP", "1", "0|1", LIVE}, {"DIRECT_SQUAD", "0", "0|1", LIVE},   // net_page.cpp
     {"AMIIBO", "", NULL, LIVE},   // ov_nfp.c: a file name of the amiibo folder
+    {"RAID_WAIT", "90", "20..300", LIVE},   // raiders_net.c: seconds a raid waits for players who still load
     {"SWITCH2", "0", "0|1|2", RESTART},   // switch2.c: Switch 2 controllers over Bluetooth LE; 2 also logs each advertising device
     // Advanced: scheduling
     {"ASYNC_PREEMPT", "1", "0|1|2", RESTART}, {"REPLAY_ASYNC", "0", "0|1", RESTART},
@@ -181,6 +191,14 @@ static int is_known(const char *key) {
     return 0;
 }
 
+int cfg_is_known(const char *key) {
+    if (!key) return 0;
+    if (is_known(key)) return 1;
+    for (size_t i = 0; i < sizeof metas / sizeof *metas; i++)
+        if (!strcmp(metas[i].key, key)) return 1;
+    return 0;
+}
+
 static void clear(void) {
     for (int i = 0; i < n_entries; i++) free(entries[i].key), free(entries[i].value);
     n_entries = 0;
@@ -199,11 +217,24 @@ static char *norm_key(char *key) {
     return strncmp(key, PREFIX, PREFIX_LEN) ? key : key + PREFIX_LEN;
 }
 
+// A shared settings file must not select code to run. ROMFS_INDEX also selects the folder of pc-prompts-redraw.txt.
+static int env_only(const char *key) {
+    static const char *const keys[] = {"STEAM_BRIDGE", "EOS_BRIDGE", "DIRECT_BRIDGE", "XLATE", "RDOC_DLL", "ROMFS_INDEX"};
+    for (size_t i = 0; i < sizeof keys / sizeof *keys; i++)
+        if (!strcmp(key, keys[i])) return 1;
+    return 0;
+}
+
 static void add(char *key, char *value, int line) {
     key = norm_key(key);
     size_t vl = strlen(value);
     if (vl >= 2 && value[0] == '"' && value[vl - 1] == '"') value[vl - 1] = 0, value++;
     if (!*key) return;
+    const char *name = !strncmp(key, "DKB_", 4) ? key + 4 : key;
+    if (env_only(name)) {
+        rt_log("cfg: settings file line %d: '%s' is ignored here, set TOTK_%s or DKB_%s in the environment", line, key, name, name);
+        return;
+    }
     if (!is_known(key)) rt_log("cfg: settings file line %d: unknown key '%s'", line, key);
     if (!*value) return;   // "key =" leaves the setting at its default
     for (int i = 0; i < n_entries; i++)
@@ -229,7 +260,7 @@ int cfg_load(const char *path) {
         char *s = trim(p);
         char *eq = strchr(s, '=');
         if (*s && *s != '#' && *s != ';' && *s != '[') {
-            if (!eq) rt_log("cfg: settings file line %d: no '=' in '%s'", line, s);
+            if (!eq) rt_log("cfg: settings file line %d: no '='", line);
             else {
                 *eq = 0;
                 add(trim(s), trim(eq + 1), line);
@@ -329,11 +360,14 @@ unsigned cfg_version(void) { return __atomic_load_n(&version, __ATOMIC_ACQUIRE);
 
 int cfg_from_env(const char *name) { return env_of(name) != NULL; }
 
+const char *cfg_env(const char *name) { return env_of(name); }
+
 void cfg_set(const char *name, const char *value) {
     if (strncmp(name, PREFIX, PREFIX_LEN) || !value) return;
     char key[64];
     snprintf(key, sizeof key, "%s", name + PREFIX_LEN);
     for (char *p = key; *p; p++) *p = (char)toupper((unsigned char)*p);
+    if (env_only(key)) return;
     plat_mutex_lock(&set_lock);
     int i = 0, n = n_entries;
     while (i < n && strcmp(entries[i].key, key)) i++;
@@ -444,7 +478,13 @@ int cfg_int(const char *name) {
     return end == v || *end ? (int)default_number(name) : (int)l;
 }
 
-int cfg_bool(const char *name) { return strcmp(cfg_value(name), "0") != 0; }
+int cfg_bool(const char *name) {
+    const char *v = cfg_value(name);
+    if (!strcmp(v, "0")) return 0;
+    if (!strcmp(v, "1")) return 1;
+    // A malformed setting must never turn a single invitation into a shared one, or disable confirmation or its popup.
+    return strcasecmp(name, "TOTK_DIRECT_SQUAD") != 0;
+}
 
 // ---- cfg_save: the file as lines, each with its line ending
 typedef struct { const char *s; size_t n; } Line;   // n includes the '\n' (and '\r') when present

@@ -1465,6 +1465,19 @@ int plat_random(void *out, size_t n) {
 // ---- desktop
 
 int plat_clipboard_set(const char *utf8) { return SDL_SetClipboardText(utf8); }
+int plat_clipboard_set_private(const char *utf8) { return SDL_SetClipboardText(utf8); }
+
+int plat_clipboard_get(char *out, size_t cap) {
+    if (!out || !cap) return 0;
+    out[0] = 0;
+    char *s = SDL_GetClipboardText();
+    if (!s) return 0;
+    size_t n = strlen(s);
+    int ok = n > 0 && n < cap;
+    if (ok) memcpy(out, s, n + 1);
+    SDL_free(s);
+    return ok;
+}
 
 static void reap_main(void *arg) { waitpid((pid_t)(intptr_t)arg, NULL, 0); }
 
@@ -1622,6 +1635,7 @@ struct PlatChild {
 
 PlatChild *plat_child_start(const char *exe, const char *arg, uint32_t *err) {
     if (err) *err = 0;
+    signal(SIGPIPE, SIG_IGN);   // a child that died makes the write fail with EPIPE instead of ending the game
     int in[2], out[2];
     if (pipe(in)) return NULL;
     cloexec(in[0]);
@@ -1651,7 +1665,7 @@ PlatChild *plat_child_start(const char *exe, const char *arg, uint32_t *err) {
     PlatChild *c = malloc(sizeof *c);
     if (!c) {
         kill(pid, SIGKILL);
-        waitpid(pid, NULL, 0);
+        while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
         close(in[1]), close(out[0]);
         return NULL;
     }
@@ -1659,12 +1673,16 @@ PlatChild *plat_child_start(const char *exe, const char *arg, uint32_t *err) {
     return c;
 }
 
+void plat_child_kill(PlatChild *c) {
+    if (c) kill(c->pid, SIGKILL);   // not reaped until plat_child_stop, so the pid stays its own
+}
+
 void plat_child_stop(PlatChild *c) {
     if (!c) return;
     close(c->in);
     close(c->out);
     kill(c->pid, SIGKILL);
-    waitpid(c->pid, NULL, 0);
+    while (waitpid(c->pid, NULL, 0) < 0 && errno == EINTR) {}
     free(c);
 }
 

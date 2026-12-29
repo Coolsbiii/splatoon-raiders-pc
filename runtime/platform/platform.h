@@ -385,8 +385,10 @@ int plat_os_version(char *out, size_t cap);
 // The file the process's stderr (the log) goes to, as a UTF-8 path; 0 when stderr is not a file (a console, a pipe).
 int plat_stderr_path(char *out, size_t cap);
 
-// ---- desktop: the in-game menu's "Copy system info" and "Open log folder"
+// ---- desktop: the in-game menu's "Copy system info", "Open log folder" and EOS room-code paste
 int plat_clipboard_set(const char *utf8);                 // replaces the clipboard's text; 1 on success
+int plat_clipboard_set_private(const char *utf8);         // the same, kept out of Windows' clipboard history and cloud copy
+int plat_clipboard_get(char *out, size_t cap);            // UTF-8 clipboard text into out; 0 when empty, missing or over cap
 int plat_open_folder(const char *path);                   // shows the folder in the file manager; 1 on success
 
 // ---- dynamic libraries: a library some machines lack (a GPU vendor's), loaded at run time. A bare name is searched
@@ -436,5 +438,7 @@ typedef struct PlatChild PlatChild;
 // Children start one at a time so none inherits another pipe ends.
 PlatChild *plat_child_start(const char *exe, const char *arg, uint32_t *err);
 void plat_child_stop(PlatChild *c);                       // kills the child and frees c
+// Kills the child and leaves c valid: a read or write another thread waits in returns, as its pipe breaks. Then stop.
+void plat_child_kill(PlatChild *c);
 int plat_child_write(PlatChild *c, const void *data, size_t n);   // 1 when all n bytes were written
 long plat_child_read(PlatChild *c, void *buf, size_t cap);        // bytes read (at least 1); 0 or negative: pipe broke
