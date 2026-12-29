@@ -1,0 +1,23 @@
+Online Play over Epic Online Services (optional)
+=================================================
+
+Steam is the main way to play online, see net/steam. Epic is only for groups that do not want to use Steam. It takes
+more setup, because your group has to register its own free Epic "product". This project does not provide one.
+
+1. One person of the group signs in at https://dev.epicgames.com/portal, reads and accepts Epic's agreement and
+   creates a product. In Product Settings > Clients they add a client policy of the type Peer2Peer and a client that
+   uses it.
+2. Everybody copies eos_config.example.ini in this folder to eos_config.ini and fills in the five values of that
+   product: product_id, sandbox_id, deployment_id, client_id and client_secret. All players need the same values.
+   Treat them like a password and never post them.
+3. In the game press F1, open Network and choose "Epic SDK". Read the question and accept it. The game downloads
+   Epic's library. No restart is needed.
+4. Set "Online Play uses" to Epic Online Services.
+5. Go to the radio in camp and choose Online Play. The host sends the copied code to friends. Copy the code with
+   both dashes before choosing "Join with a code". Check it and choose "Join". You can also type or paste the code.
+6. One player creates a room with Y and the others pick it in the list (X refreshes it).
+
+To end it and choose again, hold ZR in the room list.
+
+Only play with people you trust. The connection keeps strangers out and hides your IP address from the others, but the
+game itself reads whatever the players in your room send, and it was made for a console, not for a PC.
