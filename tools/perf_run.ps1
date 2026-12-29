@@ -144,7 +144,7 @@ if ($Visit -eq 'first') {
 # and the harness used to redirect stderr to a file, which turned the log off. Running a copy keeps stderr on the
 # console and the log in bin\logs\spr.log, and leaves the source folder (its logs, caches, dkb.ini) untouched.
 New-Item -ItemType Directory -Path $binDir | Out-Null
-$runtimeFiles = Get-ChildItem -LiteralPath $srcFolder -File | Where-Object { $_.Name -eq 'dkb.exe' -or $_.Extension -in '.dll', '.bin' -or $_.Name -in 'dkb.ini', 'totk.ini' }
+$runtimeFiles = Get-ChildItem -LiteralPath $srcFolder -File | Where-Object { $_.Name -eq 'dkb.exe' -or $_.Extension -in '.dll', '.bin' -or $_.Name -in 'spr.ini', 'dkb.ini', 'totk.ini' }
 foreach ($f in $runtimeFiles) { Copy-Item -LiteralPath $f.FullName -Destination $binDir }
 $exePath = Join-Path $binDir 'dkb.exe'
 $exeFolder = $binDir
@@ -206,7 +206,8 @@ $os = Get-CimInstance Win32_OperatingSystem
 $ramGb = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
 $gitHead = ''
 try { $gitHead = (git -C $repo rev-parse --short HEAD 2>$null) } catch {}
-$iniPath = Join-Path $binDir 'dkb.ini'
+$iniPath = Join-Path $binDir 'spr.ini'   # a Raiders build reads spr.ini, and an older dkb.ini without one
+if (-not (Test-Path -LiteralPath $iniPath)) { $iniPath = Join-Path $binDir 'dkb.ini' }
 if (-not (Test-Path -LiteralPath $iniPath)) { $iniPath = Join-Path $binDir 'totk.ini' }   # a TotK build reads totk.ini
 $iniInfo = if (Test-Path -LiteralPath $iniPath) { [ordered]@{ present = $true; sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $iniPath).Hash; text = (Get-Content -LiteralPath $iniPath -Raw) } } else { [ordered]@{ present = $false } }
 

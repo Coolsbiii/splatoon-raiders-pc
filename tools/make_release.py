@@ -18,7 +18,7 @@ cached in toolchain/release-dl/ and checked against the sha256 in PINS; a mismat
     runtime/   libtotkrt.a (build_game.py --make-runtime-lib with llvm/), the runtime headers, romfs.c, patches.c and
                ov_zstd.c (compiled per install), deps/ (headers and import libraries of SDL3, Opus, libvpx, Vulkan and VMA)
     bin/       totk_xlate.exe (+ .id), hactool.exe, SDL3.dll (upstream), libopus-0.dll, ninja.exe
-    recomp/, tools/, data/, installer/, licenses/, THIRD_PARTY_NOTICES.md, LICENSE, LICENSE-MIT, totk.ini.example
+    recomp/, tools/, data/, installer/, licenses/, THIRD_PARTY_NOTICES.md, LICENSE, LICENSE-MIT, spr.ini.example
     VERSION    the repository's VERSION plus the commit, 0.1.0+973c626; the installer's release string
     TotK-Setup.exe  installer/launcher/launcher.c built with llvm/ (-mwindows): starts python/pythonw.exe -m installer.gui
 
@@ -121,8 +121,8 @@ GAME = 'totk'
 GAMES = {'totk': dict(lifted=('v121', 'v143'), name='TotK-Setup', text='', ini='totk.ini.example', source=False),
          'dkb': dict(lifted=('dkb100',), name='DKB-Setup', text='dkb.', ini='dkb.ini.example', source=True,
                      tools=['build_xlate.py', 'dkb_pack_romfs.py', 'dkb_shader_census.py', 'extract_nup.py']),
-         # Raiders' runtime reads dkb.ini too (runtime/cfg.c); its census and RomFS index are in TOOLS_FILES.
-         'raiders': dict(lifted=(), name='SPR-Setup', text='spr.', ini='dkb.ini.example', source=True,
+         # Raiders' census and RomFS index are in TOOLS_FILES.
+         'raiders': dict(lifted=(), name='SPR-Setup', text='spr.', ini='spr.ini.example', source=True,
                          # extract_nup: .nup input; raiders_xbox_prompts: romfs-patches-xbox; raiders_pc_prompts
                          # and the icons it draws (button_icons): romfs-patches-pc, -ps
                          tools=['build_xlate.py', 'extract_nup.py', 'raiders_xbox_prompts.py', 'raiders_pc_prompts.py',
@@ -457,7 +457,7 @@ def build_sources(out):
         text = shader_list.history(MAIN_ROOT / 'refs' / 'MacNativeGames', MNG_COMMIT)
         (out / 'data' / 'shader_list.tsv').write_text(text, encoding='utf-8', newline='\n')
     copy_tree(ROOT / 'installer', out / 'installer', lambda r: '__pycache__' in r or r.startswith('launcher/'))
-    shutil.copy2(ROOT / 'totk.ini.example', out / GAMES[GAME]['ini'])
+    shutil.copy2(ROOT / 'spr.ini.example', out / GAMES[GAME]['ini'])
     shutil.copy2(ROOT / 'THIRD_PARTY_NOTICES.md', out / 'THIRD_PARTY_NOTICES.md')
     # The package carries GPL-3.0-or-later code (runtime/third_party/eglantine/) and MIT code from TotK Recomp, so both
     # licence texts travel with it.

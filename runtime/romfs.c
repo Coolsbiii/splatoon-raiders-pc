@@ -563,7 +563,7 @@ static int prompts_overlay(const char *name, const char *value, const char *what
 }
 
 // ---- PC and PlayStation prompts that follow the bindings. The setup draws romfs-patches-pc and romfs-patches-ps for
-// dkb.ini's bind_ lines; when a binding changes later (the Controls tab, or dkb.ini by hand before a start), the prompts
+// spr.ini's bind_ lines; when a binding changes later (the Controls tab, or spr.ini by hand before a start), the prompts
 // pad_layout asks for are drawn again in the background for the next start, as the game reads them once at boot. What
 // they are drawn from is prompt_binds_text: the BIND_ settings in effect, sorted, one "BIND_<button>=<value>" line each;
 // tools/raiders_pc_prompts.py binds_text writes the same text into the folder's binds.txt. When it differs from the

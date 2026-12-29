@@ -772,7 +772,7 @@ class Prepare(Step):
     def run(self, ctx):
         for name in ('dkb.ini', 'dkb.ini.tmp', 'totk.ini'):
             ensure_plain(ctx.dest / name)
-        ini.write(ctx.dest, ctx.state['lang'], ctx.layout.ini_example, 'dkb.ini', fallback='totk.ini')
+        ini.write(ctx.dest, ctx.state['lang'], ctx.layout.ini_example, 'dkb.ini', fallbacks=('totk.ini',))
         run_tool(ctx, self.id, [ctx.dest / ('dkb' + EXE), '--selftest'])
         return {'selftest': True}
 

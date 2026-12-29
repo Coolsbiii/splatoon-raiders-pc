@@ -1,4 +1,4 @@
-// totk.ini: file-backed defaults for the TOTK_* environment variables (docs/controls.md, totk.ini.example).
+// totk.ini: file-backed defaults for the TOTK_* environment variables (docs/controls.md, spr.ini.example).
 // Format: "key = value" lines, '#' or ';' at the start of a line begins a comment, [sections] only group. A key is a
 // variable name without "TOTK_" (an optional TOTK_ prefix is accepted), case-insensitive. A value is the rest of the
 // line, trimmed, optionally in double quotes; an empty value counts as unset. The environment wins over the file.
@@ -53,7 +53,7 @@ static const char *const known[] = {
     "UB_BATCH", "ULTRAWIDE", "HUD_POSITION", "WB_ASYNC", "WB_EXACT", "WB_FENCE_LIMIT", "WINDOW_MODE", "WINDOW_NOFOCUS", "WINDOW_POS", "WINDOW_SIZE", "XLATE", "XLATE_ID", "XLATE_PROCS", "ZSTD_CHECK", "ZSTD_NATIVE",
 };
 
-// The totk.ini section a key cfg_set may write goes to when the file lacks it (totk.ini.example's sections).
+// The totk.ini section a key cfg_set may write goes to when the file lacks it (spr.ini.example's sections).
 static const struct { const char *key, *section; } sections[] = {
     {"RAIDERS_TICK", "frame rate"}, {"FPS_LIMIT", "frame rate"}, {"FPS60", "frame rate"},
     {"REALTIME", "frame rate"}, {"CLOTH_REALTIME", "frame rate"}, {"HIGHFPS_FIX", "frame rate"},
@@ -674,23 +674,28 @@ static int find_ini(void) {
     char *cut = plat_last_sep(path);
     if (!cut) cut = strrchr(path, '/');
     if (!cut || cut + 10 >= path + sizeof path) return 0;
-    // Bananza writes dkb.ini and reads an older totk.ini only while no dkb.ini exists; TotK keeps totk.ini.
-    strcpy(cut + 1, rt_game_version ? "totk.ini" : "dkb.ini");
+    // The build's own name first, then the names older versions gave the file. Raiders wrote dkb.ini up to 0.5.1.
+    static const char *const names[] = {"spr.ini", "dkb.ini", "totk.ini"};
+    enum { N = sizeof names / sizeof *names };
+    int own = !strcmp(rt_game_target, "raiders") ? 0 : rt_game_version ? 2 : 1;
+    strcpy(cut + 1, names[own]);
     snprintf(ini_path, sizeof ini_path, "%s", path);
-    if (!rt_game_version && !plat_file_exists(ini_path)) {
-        // No dkb.ini yet: an existing totk.ini is copied to it, so the settings carry over and every later write
-        // (which only touches the changed lines) lands in dkb.ini with the rest of the file intact.
-        strcpy(cut + 1, "totk.ini");
+    for (int i = own + 1; i < N && !plat_file_exists(ini_path); i++) {
+        // Not there yet: the newest older file is copied to it, so the settings carry over and every later write (which
+        // only touches the changed lines) lands in the new one with the rest of the file intact.
+        strcpy(cut + 1, names[i]);
         uint64_t size = 0;
         uint8_t *old = plat_file_exists(path) ? plat_file_read(path, &size) : NULL;
-        if (old) {
-            if (!plat_file_write_atomic(ini_path, old, size)) {
-                // The copy failed: keep using totk.ini, so the old settings still load and later saves update it.
-                rt_log("cfg: cannot copy %s to dkb.ini, keeping totk.ini", path);
-                snprintf(ini_path, sizeof ini_path, "%s", path);
-            }
+        if (!old) continue;
+        if (plat_file_write_atomic(ini_path, old, size)) {
+            rt_log("cfg: the settings of %s are now in %s", path, names[own]);
+        } else {
+            // The copy failed: keep using the old file, so its settings still load and later saves update it.
+            rt_log("cfg: cannot copy %s to %s, keeping the old file", path, names[own]);
+            snprintf(ini_path, sizeof ini_path, "%s", path);
         }
         free(old);
+        break;
     }
     return 1;
 }

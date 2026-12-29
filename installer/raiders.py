@@ -41,6 +41,8 @@ STATE = 'spr-install.json'
 OWNER = '.spr-setup-owner.json'
 DEST_OWNER = '.spr-install-owner.json'
 EXE_NAME = 'spr-recomp' + B.EXE
+INI = 'spr.ini'                    # the settings file (runtime/cfg.c find_ini)
+OLD_INIS = ('dkb.ini', 'totk.ini')   # its older names, newest first: their settings carry over
 MODULES = ('main', 'sdk', 'subsdk0')
 EXEFS_FILES = ('main', 'main.npdm', 'rtld', 'sdk', 'subsdk0')
 NUP_PART = '.setup-nup'   # the .nup is extracted here, inside the install folder, then renamed into place
@@ -212,8 +214,8 @@ def nup_source(layout, path, select):
 
 
 def plain_destination(dest, dlls=()):
-    files = (STATE, STATE + '.tmp', DEST_OWNER, '.dkb-setup.lock', 'dkb.ini', 'dkb.ini.tmp', 'totk.ini',
-             'totk.ini.tmp', 'romfs-index.bin', 'seed-nvn2.bin', EXE_NAME, 'totk_xlate' + B.EXE, 'totk_xlate.id',
+    files = (STATE, STATE + '.tmp', DEST_OWNER, '.dkb-setup.lock', INI, INI + '.tmp', *OLD_INIS,
+             'romfs-index.bin', 'seed-nvn2.bin', EXE_NAME, 'totk_xlate' + B.EXE, 'totk_xlate.id',
              *PC_REDRAW_FILES, *(p.name for p in dlls))
     for name in ('exefs', 'romfs', NUP_PART, XBOX_DIR, PC_DIR, PS_DIR, *PC_REDRAW_DIRS, *files,
                  *(name + '.setup-part' for name in files)):
@@ -663,10 +665,9 @@ class Prepare(Step):
         return record.get('selftest') is True
 
     def run(self, ctx):
-        for name in ('dkb.ini', 'dkb.ini.tmp', 'totk.ini'):
+        for name in (INI, INI + '.tmp', *OLD_INIS):
             B.ensure_plain(ctx.dest / name)
-        # The runtime reads dkb.ini for this target (runtime/cfg.c), the settings file of every non-TotK build.
-        ini.write(ctx.dest, ctx.state['lang'], ctx.layout.ini_example, 'dkb.ini', fallback='totk.ini')
+        ini.write(ctx.dest, ctx.state['lang'], ctx.layout.ini_example, INI, fallbacks=OLD_INIS)
         self.xbox_prompts(ctx)
         self.pc_prompts(ctx)
         run_tool(ctx, self.id, [ctx.dest / EXE_NAME, '--selftest'])
@@ -679,13 +680,13 @@ class Prepare(Step):
 
     def pc_prompts(self, ctx):
         """romfs-patches-pc and romfs-patches-ps: the prompts drawn as the keyboard keys and mouse buttons, and as the
-        PlayStation buttons, of dkb.ini's bindings, for pad_layout = pc_prompts and ps_prompts
+        PlayStation buttons, of spr.ini's bindings, for pad_layout = pc_prompts and ps_prompts
         (tools/raiders_pc_prompts.py). A binding changed later is drawn by the game itself
         with the command PC_REDRAW names: the AppImage (its AppRun runs the tool for --draw-pc-prompts, as the mount
         goes away), else this Python and the tool. A redraw the game left for its next start is older than this one."""
         for name in PC_REDRAW_DIRS:
             shutil.rmtree(ctx.dest / name, ignore_errors=True)
-        ini_file = ctx.dest / 'dkb.ini'
+        ini_file = ctx.dest / INI
         binds = ['--binds', ini_file] if ini_file.is_file() else []
         drawn = [self.prompts(ctx, folder, PC_TOOL, style, ['--style', style, *binds])
                  for folder, style in ((PC_DIR, 'pc'), (PS_DIR, 'ps'))]

@@ -66,14 +66,14 @@ program), or setup stops with `dkb.nup_zstd`.
 6. **Shaders.** `tools/shader_census.py --out <work> --seed <dest>/seed-nvn2.bin` lists the NVN 2 stages, then
    `spr-recomp.exe --translate-shaders` fills the shader cache and `--warm-shaders` builds the driver's pipeline
    libraries. If the latter crashes (seen on NVIDIA 621.01) setup warns and goes on.
-7. **Verify.** Write the selected language into `dkb.ini` (the runtime's settings file) and run `--selftest`.
+7. **Verify.** Write the selected language into `spr.ini` (the runtime's settings file) and run `--selftest`.
 8. **Cleanup.** Remove the owned work folders. The generated C and the objects stay, so a newer runtime recompiles
    only the runtime. Setup does not start the game.
 
 The Windows setup bundle includes the RenHDrum 0.7.2 runtime DLL. The installer copies it beside `spr-recomp.exe`; the runtime uses the official bridge for supported DualSense USB/Bluetooth HD Haptics, Switch Pro USB/Bluetooth HD Rumble and Xbox rumble conversion. If the DLL, ABI or backend is unavailable, standard SDL rumble remains the fallback. Linux keeps its existing SDL rumble path.
 
 The install folder holds `spr-recomp.exe`, its runtime DLLs, `exefs/`, `romfs/`, `romfs-index.bin`,
-`seed-nvn2.bin`, `dkb.ini`, `spr-install.json` and `shader-cache/`. Saves and further caches are created beside the
+`seed-nvn2.bin`, `spr.ini`, `spr-install.json` and `shader-cache/`. Saves and further caches are created beside the
 executable when it runs.
 
 ## Tools
@@ -152,7 +152,7 @@ recomp/, tools/       the lifter, the build, the .nup reader, the shader census 
 llvm/                 llvm-mingw, x86_64-only subset (Apache-2.0 with LLVM exception; mingw-w64 parts permissive)
 runtime/              every runtime source and header (the installer compiles the runtime) and deps/
 bin/                  totk_xlate.exe, SDL3.dll, libopus-0.dll, renhdrum.dll, ninja.exe
-licenses/, THIRD_PARTY_NOTICES.md, dkb.ini.example, VERSION
+licenses/, THIRD_PARTY_NOTICES.md, spr.ini.example, VERSION
 ```
 
 - SDL3 comes from the upstream release, not MSYS2: MSYS2's DLL imports the LGPL libiconv.
@@ -175,7 +175,7 @@ python/               python-build-standalone 3.14 with an Xft Tcl/Tk, and the i
 llvm/                 LLVM 23 clang and lld, and llvm/sysroot: the sniper files a game build reads
 runtime/              every runtime source and header, totk.png (the window icon) and deps/ (Vulkan headers, VMA, zstd)
 bin/                  totk_xlate, ninja, libSDL3.so.0 (the sysroot's; spr-recomp finds it beside itself)
-licenses/, THIRD_PARTY_NOTICES.md, LICENSE, LICENSE-MIT, dkb.ini.example, VERSION
+licenses/, THIRD_PARTY_NOTICES.md, LICENSE, LICENSE-MIT, spr.ini.example, VERSION
 ```
 
 - The sysroot is cut down to the files a runtime compile and link read. The script learns them by compiling the runtime
