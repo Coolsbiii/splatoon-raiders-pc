@@ -81,6 +81,9 @@ ROOT = Path(__file__).resolve().parent.parent
 MAIN_ROOT = (ROOT / 'build').resolve().parent
 UCRT = Path(r'C:\msys64\ucrt64\bin')
 EXE = 'dkb.exe' if WIN else 'dkb'   # DKB Recomp: not TotK's executable
+DIRECT_EXE = 'spr-direct-bridge.exe' if WIN else 'spr-direct-bridge'
+DIRECT_REL = Path('net') / 'direct' / DIRECT_EXE
+DIRECT_GUIDE_REL = Path('net') / 'direct' / 'READ ME.txt'
 # A version name that is a game of its own in this checkout gets its own executable (--exe overrides either). Splatoon
 # Raiders was lifted into generated/raiders and shares nothing with the DKB builds but the runtime.
 GAME_EXE = {'raiders': 'spr-recomp'}   # a name of the project's own: the game's trademark stays out of it
@@ -366,6 +369,117 @@ def runtime_object(out, src):
     return out / 'obj' / 'runtime' / rel.with_suffix('.o')
 
 
+def direct_other_os(name):
+    stem = name.rsplit('.', 1)[0]
+    return stem.endswith('_linux') if WIN else stem.endswith('_win')
+
+
+def direct_sources():
+    """(ours, third_party) for spr-direct-bridge: runtime/direct/*.c for this OS plus vendored monocypher.c."""
+    ddir = RUNTIME / 'direct'
+    monocypher = RUNTIME / 'third_party' / 'monocypher' / 'monocypher.c'
+    for req in (ddir / 'direct_main.c', ddir / 'direct_core.c', monocypher):
+        if not req.is_file():
+            sys.exit(f'build_game: missing {flag_path(req)} required for {DIRECT_EXE}')
+    ours = sorted(p for p in ddir.glob('*.c') if not direct_other_os(p.name))
+    return ours, [monocypher]
+
+
+def direct_object(out, src):
+    src = Path(src)
+    return out / 'obj' / 'direct' / (src.stem + '.o')
+
+
+def direct_flags(sysroot=None):
+    """Hardened standalone flags for spr-direct-bridge, separate from the game's GEN_FLAGS and RT_FLAGS."""
+    common = ['-std=c11', '-O2', '-Wall', '-fstack-protector-strong', '-D_FORTIFY_SOURCE=2']
+    inc = [f'-I {cmd_path(RUNTIME / "direct")}', f'-I {cmd_path(RUNTIME / "platform")}',
+           f'-I {cmd_path(RUNTIME / "third_party" / "monocypher")}']
+    if WIN:
+        os_cf = ['-D_WIN32_WINNT=0x0A00']
+        ldflags = ['-fuse-ld=lld', '-static', '-fstack-protector-strong',
+                   '-Wl,--subsystem,console', '-Wl,--dynamicbase', '-Wl,--high-entropy-va', '-Wl,--nxcompat']
+        libs = ['-lws2_32', '-lbcrypt', '-ladvapi32']
+    else:
+        os_cf = ['-fPIE']
+        ldflags = ['-fuse-ld=lld', '-pie', '-fstack-protector-strong', '-Wl,-z,relro,-z,now', '-Wl,-z,noexecstack']
+        if sysroot:
+            sr = ['--target=x86_64-linux-gnu', f'--sysroot={cmd_path(sysroot.resolve())}']
+            os_cf = sr + os_cf
+            ldflags = sr + ldflags
+        libs = []
+    our_cf = [*os_cf, *common, '-Wextra', '-fsanitize=bounds', '-fsanitize-trap=bounds', *inc]
+    tp_cf = [*os_cf, *common, *inc]
+    return our_cf, tp_cf, ldflags, libs
+
+
+def direct_ninja_edges(out, sysroot=None):
+    """Ninja rules and edges for net/direct/spr-direct-bridge(.exe). Returns (lines, objs, exe)."""
+    ours, tp = direct_sources()
+    our_cf, tp_cf, ldflags, libs = direct_flags(sysroot)
+    lines = [
+        f'direct_cflags = {" ".join(our_cf)}',
+        f'direct_tp_cflags = {" ".join(tp_cf)}',
+        f'direct_ldflags = {" ".join(ldflags)}',
+        f'direct_libs = {" ".join(libs)}',
+        '',
+        'rule cc_direct',
+        '  command = $cc $direct_cflags -MD -MF $out.d -c $in -o $out',
+        '  deps = gcc',
+        '  depfile = $out.d',
+        '  description = CC_DIRECT $in',
+        '',
+        'rule cc_direct_tp',
+        '  command = $cc $direct_tp_cflags -MD -MF $out.d -c $in -o $out',
+        '  deps = gcc',
+        '  depfile = $out.d',
+        '  description = CC_DIRECT $in',
+        '',
+        'rule link_direct',
+        '  command = $cc $direct_ldflags $in $direct_libs -o $out',
+        '  description = LINK_DIRECT $out',
+        '',
+    ]
+    objs = []
+    for src in ours:
+        o = direct_object(out, src)
+        lines.append(f'build {ninja_path(o)}: cc_direct {ninja_path(src)}')
+        objs.append(o)
+    for src in tp:
+        o = direct_object(out, src)
+        lines.append(f'build {ninja_path(o)}: cc_direct_tp {ninja_path(src)}')
+        objs.append(o)
+    exe = out / DIRECT_REL
+    lines.append(f'build {ninja_path(exe)}: link_direct ' + ' '.join(ninja_path(o) for o in objs))
+    return lines, objs, exe
+
+
+def copy_direct_guide(out):
+    """Place runtime/direct/player_guide.txt beside spr-direct-bridge as READ ME.txt when present."""
+    src = RUNTIME / 'direct' / 'player_guide.txt'
+    if not src.is_file():
+        return
+    dst = out / DIRECT_GUIDE_REL
+    write_if_changed(dst, src.read_text(encoding='utf-8'))
+
+
+def direct_only_ninja_file(out, sysroot=None):
+    """Standalone build.ninja for --direct-bridge-only (no game data, no main executable)."""
+    cache = f'{cmd_arg(os.environ["SCCACHE"])} ' if os.environ.get('SCCACHE') else ''
+    lines = [
+        '# Written by tools/build_game.py (--direct-bridge-only); do not edit.',
+        'ninja_required_version = 1.10',
+        f'builddir = {ninja_path(out)}',
+        f'cc = {cache}{cmd_arg(CLANG.as_posix())}',
+        '',
+    ]
+    dlines, dobjs, dexe = direct_ninja_edges(out, sysroot)
+    lines += dlines
+    lines += ['', 'build objects: phony ' + ' '.join(ninja_path(o) for o in dobjs),
+              f'default {ninja_path(dexe)}', '']
+    return '\n'.join(lines), {'direct': dobjs}, dexe
+
+
 def module_glue(layout, linked, hashes, paths, version, expected=None):
     """C for build/<version>/modules.c: the layout table, the linked modules' function tables (dispatch.h), the
     expected ExeFS hashes, the game version and its display name, and the default game paths (host.h). expected is the
@@ -416,7 +530,8 @@ def port_version():
     return version
 
 
-def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=False, runtime_lib=None, make_lib=False):
+def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=False, runtime_lib=None, make_lib=False,
+               include_direct=False, sysroot=None):
     """build.ninja text, and the object lists per module. With prebuilt the generated objects already exist in
     out/obj and are link inputs without a compile edge. runtime_lib: a prebuilt library replaces the runtime objects
     except INSTALL_SIDE. make_lib: build only that library, from the runtime objects except INSTALL_SIDE."""
@@ -527,8 +642,17 @@ def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=False, runtime_lib=
                   f'  command = $cc $ldflags @$out.rsp -Wl,--whole-archive {cmd_path(runtime_lib)} -Wl,--no-whole-archive $libs -o $out',
                   '  rspfile = $out.rsp', '  rspfile_content = $in_newline', '  description = LINK $out']
     lines += ['', f'build {ninja_path(exe)}: {rule} ' + ' '.join(ninja_path(o) for o in every) +
-              (f' | {ninja_path(runtime_lib)}' if runtime_lib else ''),
-              'build objects: phony ' + ' '.join(ninja_path(o) for o in every), f'default {ninja_path(exe)}', '']
+              (f' | {ninja_path(runtime_lib)}' if runtime_lib else '')]
+    defaults = [exe]
+    all_objs = list(every)
+    if include_direct:
+        dlines, dobjs, dexe = direct_ninja_edges(out, sysroot)
+        objs['direct'] = dobjs
+        all_objs += dobjs
+        defaults.append(dexe)
+        lines += [''] + dlines
+    lines += ['build objects: phony ' + ' '.join(ninja_path(o) for o in all_objs),
+              'default ' + ' '.join(ninja_path(t) for t in defaults), '']
     return '\n'.join(lines), objs, exe
 
 
@@ -672,8 +796,8 @@ def verify_objects(out, objs, borrowed, main_out, pairs, base, env):
     """Verify every object before the link; see the module docstring. borrowed: the hardlinked generated objects of
     main_out (checked against its manifest, never recorded); the others belong to out."""
     t0 = time.monotonic()
-    owned = [o for mod, v in objs.items() for o in v if not (borrowed and mod != 'runtime')]
-    shared = [o for mod, v in objs.items() for o in v if borrowed and mod != 'runtime']
+    owned = [o for mod, v in objs.items() for o in v if not (borrowed and mod not in ('runtime', 'direct'))]
+    shared = [o for mod, v in objs.items() for o in v if borrowed and mod not in ('runtime', 'direct')]
     man_path = out / 'obj' / MANIFEST
     man = read_manifest(man_path)
     verified, bad, _ = check_objects(out, owned, man, True)
@@ -886,6 +1010,8 @@ def main():
                                               f'and VMA (default {DEFAULT_DEPS.relative_to(ROOT).as_posix()})')
     ap.add_argument('--make-runtime-lib', action='store_true',
                     help=f'build only <out>/{LIB_NAME} from runtime/ (no generated C, no totk.exe)')
+    ap.add_argument('--direct-bridge-only', action='store_true',
+                    help=f'build only <out>/{DIRECT_REL.as_posix()} without any game data')
     ap.add_argument('--runtime-lib', type=Path, help=f'link against this {LIB_NAME} instead of compiling runtime/ '
                                                     f'({", ".join(sorted(INSTALL_SIDE))} and modules.c still compile)')
     ap.add_argument('--expected', type=Path,
@@ -896,6 +1022,54 @@ def main():
                                   f'versions, dkb otherwise)')
     args = ap.parse_args()
 
+    global CLANG, AR, WINDRES, NINJA, TOOLCHAIN_BIN, DEPS, EXE, ICON, RUNTIME
+    if args.ninja:
+        NINJA = args.ninja.resolve()
+    elif not NINJA.is_file() and (ROOT / 'bin' / ('ninja' + ('.exe' if WIN else ''))).is_file():
+        NINJA = ROOT / 'bin' / ('ninja' + ('.exe' if WIN else ''))   # the release folder (tools/make_release.py)
+    dlls = SDL3_DLLS
+    suffix = '.exe' if WIN else ''
+    if args.toolchain:
+        TOOLCHAIN_BIN = (args.toolchain / 'bin').resolve()
+        CLANG = TOOLCHAIN_BIN / f'clang{suffix}'
+        AR = TOOLCHAIN_BIN / f'llvm-ar{suffix}'
+        WINDRES = TOOLCHAIN_BIN / 'llvm-windres.exe'
+
+    if args.direct_bridge_only:
+        if DARWIN:
+            print(f'build_game: skipping {DIRECT_EXE} on macOS')
+            return
+        for tool in (CLANG, NINJA):
+            if not tool.is_file():
+                sys.exit(f'{tool} not found: install ' + ('MSYS2 UCRT64 clang, lld and ninja' if WIN else 'clang, lld and ninja')
+                         + ' (docs/building.md)')
+        out = (args.out or ROOT / 'build' / 'direct-bridge').resolve()
+        RUNTIME = (args.runtime or RUNTIME).resolve()
+        refresh_old_sources(RUNTIME, out)
+        jobs = args.jobs or max(1, min(os.cpu_count() or 1, 6))
+        sysroot_path = args.sysroot.resolve() if args.sysroot and not WIN else None
+        text, objs, dexe = direct_only_ninja_file(out, sysroot_path)
+        write_if_changed(out / 'build.ninja', text)
+        env = dict(os.environ)
+        if WIN or TOOLCHAIN_BIN:
+            env['PATH'] = str(TOOLCHAIN_BIN or UCRT) + os.pathsep + os.environ.get('PATH', '')
+        base = [str(NINJA), '-f', str(out / 'build.ninja'), '-j', str(jobs)]
+        print(f'build_game: {DIRECT_EXE} ({len(objs["direct"])} files), {jobs} jobs', flush=True)
+        code, dt, peak_one, peak_all = run_measured(base + ['objects'], env)
+        print(f'compile: {dt:.1f} s, peak {mib(peak_one)} per process' + (f', {mib(peak_all)} all processes' if WIN else ''))
+        if code:
+            sys.exit(code)
+        verify_objects(out, objs, False, out, None, base, env)
+        if args.compile_only:
+            return
+        code, dt, peak_one, _ = run_measured(base + [flag_path(dexe)], env)
+        print(f'link: {dt:.1f} s, peak {mib(peak_one)}')
+        if code:
+            sys.exit(code)
+        copy_direct_guide(out)
+        print(f'{below_root(dexe)}: file {mib(dexe.stat().st_size)}')
+        return
+
     gen = (args.gen or ROOT / 'generated' / args.version).resolve()
     out = (args.out or ROOT / 'build' / args.version).resolve()
     extracted = ROOT / 'build' / 'extracted' / args.version
@@ -903,7 +1077,6 @@ def main():
              'romfs': (args.romfs or extracted / 'romfs').resolve(),
              'profile': (args.profile or ROOT / 'build' / ('profile' if args.version == 'v121'
                                                            else f'profile-{args.version}')).resolve()}
-    global CLANG, AR, WINDRES, NINJA, TOOLCHAIN_BIN, DEPS, EXE, ICON
     expected = args.expected
     if not expected:
         name = f'expected-v{DISPLAY_VERSIONS[args.version]}.json' if args.version in DISPLAY_VERSIONS \
@@ -930,17 +1103,6 @@ def main():
     else:
         EXE = GAME_EXE.get(args.version, 'dkb') + ('.exe' if WIN else '')
     ICON = OWN_ICON.get(args.version)
-    if args.ninja:
-        NINJA = args.ninja.resolve()
-    elif not NINJA.is_file() and (ROOT / 'bin' / ('ninja' + ('.exe' if WIN else ''))).is_file():
-        NINJA = ROOT / 'bin' / ('ninja' + ('.exe' if WIN else ''))   # the release folder (tools/make_release.py)
-    dlls = SDL3_DLLS
-    suffix = '.exe' if WIN else ''
-    if args.toolchain:
-        TOOLCHAIN_BIN = (args.toolchain / 'bin').resolve()
-        CLANG = TOOLCHAIN_BIN / f'clang{suffix}'
-        AR = TOOLCHAIN_BIN / f'llvm-ar{suffix}'
-        WINDRES = TOOLCHAIN_BIN / 'llvm-windres.exe'
     if args.toolchain and WIN or args.deps and (args.toolchain or not WIN):   # Linux: --deps only, never deps-mingw
         DEPS = (args.deps or DEFAULT_DEPS).resolve()
         dlls = sorted((DEPS / 'bin').glob('*.dll')) if WIN else []
@@ -989,7 +1151,6 @@ def main():
         romfs_index.write_placeholder(out)
         print(f'build_game: warning: no {paths["romfs"] / "index.json"}; {EXE} will have no RomFS', file=sys.stderr)
     copy_romfs_patches(args.version, out)
-    global RUNTIME
     RUNTIME = (args.runtime or RUNTIME).resolve()
     refresh_old_sources(RUNTIME, out)
     stale = stale_shaders(RUNTIME)
@@ -1019,8 +1180,11 @@ def main():
     runtime_lib = args.runtime_lib.resolve() if args.runtime_lib else None
     if runtime_lib and not runtime_lib.is_file():
         sys.exit(f'{runtime_lib} not found: build it with --make-runtime-lib')
+    include_direct = (not DARWIN and not args.make_runtime_lib and
+                      (not runtime_lib or (RUNTIME / 'direct' / 'direct_main.c').is_file()))
+    sysroot_path = args.sysroot.resolve() if args.sysroot and not WIN else None
     text, objs, exe = ninja_file(gen, out, mods, jobs, skip, pairs is not None, runtime_lib,
-                                 args.make_runtime_lib)
+                                 args.make_runtime_lib, include_direct=include_direct, sysroot=sysroot_path)
     write_if_changed(out / 'build.ninja', text)
 
     env = dict(os.environ)
@@ -1042,7 +1206,11 @@ def main():
         return
     if args.make_runtime_lib:
         exe.unlink(missing_ok=True)   # ar rcs would keep members of deleted sources
-    code, dt, peak_one, _ = run_measured(base + [flag_path(exe)], env)
+    link_targets = [flag_path(exe)]
+    direct_exe = out / DIRECT_REL if include_direct else None
+    if direct_exe:
+        link_targets.append(flag_path(direct_exe))
+    code, dt, peak_one, _ = run_measured(base + link_targets, env)
     print(f'link: {dt:.1f} s, peak {mib(peak_one)}')
     if code:
         print(f'build_game: link failed, {flag_path(exe)} is the old one (a running totk.exe from this dir locks it)',
@@ -1051,6 +1219,9 @@ def main():
     if args.make_runtime_lib:
         print(f'{below_root(exe)}: {mib(exe.stat().st_size)}')
         return
+    if direct_exe:
+        copy_direct_guide(out)
+        print(f'{below_root(direct_exe)}: file {mib(direct_exe.stat().st_size)}')
     for dll in dlls:   # dynamic SDL3 (zlib) and its libiconv (LGPL, unmodified DLL), found next to totk.exe
         shutil.copy2(dll, exe.parent / dll.name)
     sections, image = pe_sections(exe) if WIN else macho_sections(exe) if DARWIN else elf_sections(exe)

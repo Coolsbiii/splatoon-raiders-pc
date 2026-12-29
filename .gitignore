@@ -50,6 +50,12 @@ __pycache__/
 /tools/xlate/bin/
 /tools/xlate/obj/
 
+# Optional out-of-tree Steam bridge artifacts and proprietary SDK files (never committed)
+steam_appid.txt
+steam_api*.h
+isteam*.h
+/tools/steam_bridge/spr-steam-bridge
+
 # Coding-agent setup and working notes (skills, hooks, playbook, backlog, research notes, milestone plans): local to
 # the maintainer's machine. tools/worktree.py links .claude and notes into task worktrees.
 /.claude/
@@ -82,3 +88,16 @@ desktop.ini
 # The SPIR-V handed to the driver (DKB_DUMP_SPV=1) is derived from the game shaders: local only.
 spv/
 *.spv
+
+# Optional out-of-tree EOS bridge artifacts, proprietary SDK files and credentials (never committed)
+eos_*.h
+!/runtime/platform/eos_bridge.h
+EOSSDK-*
+libEOSSDK-*
+*.dylib
+eos_config.ini
+spr-eos-bridge*
+
+# The helper for direct connections beside a game, and what it keeps there: a player's own internet address
+spr-direct-bridge
+**/net/direct/local.txt*

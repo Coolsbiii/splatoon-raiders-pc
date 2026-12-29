@@ -27,6 +27,8 @@ void opt_end(void);
 void opt_reserve_bottom(float h);
 // The next page's first row takes the controller's cursor (opening the menu, switching tabs).
 void opt_focus_first(void);
+// The last item takes the cursor, even in a window that just appeared (popups, questions over the game).
+void opt_take_cursor(void);
 // The row of key (or button id) takes the cursor, scrolled into view, when it is next drawn.
 void opt_focus_key(const char *key);
 // The next row is greyed out like one the environment fixes, with note under its label and in its description.
@@ -35,6 +37,7 @@ void opt_disable_next(UiTextId note);
 // Page text that is not a row: a group heading in the accent colour, a wrapped paragraph (warn: the warning colour).
 void opt_group(UiTextId title);
 void opt_text(UiTextId text, bool warn = false);
+void opt_line(const char *text);   // the same, for a text that is put together
 
 // The return value of every row: true when it changed the setting this frame.
 // inverted: the row shows "on" while the key is 0 (a setting whose key names the opposite).

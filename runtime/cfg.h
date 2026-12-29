@@ -21,8 +21,12 @@ void cfg_set(const char *name, const char *value);
 unsigned cfg_version(void);
 // 1 when the environment sets name: cfg_set cannot change what cfg_get returns (the menu greys the setting out).
 int cfg_from_env(const char *name);
+// The value from the environment only, NULL without one: for what a settings file copied from someone else must not decide.
+const char *cfg_env(const char *name);
 // 1 when the player set name (the environment or totk.ini), 0 when cfg_get gives a device profile's default or NULL.
 int cfg_is_set(const char *name);
+// 1 when key (upper-case, without TOTK_/DKB_ prefix) is a known runtime setting.
+int cfg_is_known(const char *key);
 // The device profile in use, "deck" or "desktop" (TOTK_DEVICE_PROFILE, else what the machine is).
 const char *cfg_device_profile(void);
 // Writes the keys cfg_set changed since the last save into totk.ini next to totk.exe (cfg_save_to: the file at path).
@@ -56,7 +60,7 @@ const CfgMeta *cfg_meta_at(int i);
 // consumer reads cfg_get and keeps its own "unset" branch. An empty value counts as unset.
 const char *cfg_value(const char *name);
 // cfg_value parsed. A set value that does not parse (int: whole string; double: strtod) gives the default's number.
-// cfg_bool: "0" is false, anything else true.
+// cfg_bool: "0" is false, anything else true. Only "1" enables DIRECT_SQUAD.
 int cfg_int(const char *name);
 double cfg_double(const char *name);
 int cfg_bool(const char *name);

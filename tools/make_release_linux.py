@@ -501,6 +501,7 @@ def collect_licenses(out, sysroot):
         (out / 'python' / 'lib' / f'python{sys_version(out)}' / 'LICENSE.txt', 'python-LICENSE.txt'),
         (ROOT / 'runtime' / 'shaders' / 'ffx' / 'LICENSE.txt', 'FidelityFX-FSR-LICENSE.txt'),
         (ROOT / 'runtime' / 'third_party' / 'FidelityFX' / 'LICENSE.txt', 'FidelityFX-SDK-LICENSE.txt'),
+        (ROOT / 'runtime' / 'third_party' / 'monocypher' / 'LICENCE.md', 'Monocypher-LICENCE.md'),
     ]
     if GAME == 'totk':   # as in make_release.py collect_licenses: the Raiders folder has no hactool or shader list
         pairs += [(WORK / 'hactool-linux' / 'LICENSE', 'hactool-LICENSE.txt'),

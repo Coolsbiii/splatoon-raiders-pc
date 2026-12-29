@@ -128,6 +128,9 @@ change passes these, all run with `.venv`:
 | `tests\codec_abi_test.py`, `tests\jcms_abi_test.py`, `tests\system_services_test.py`, `tests\nvn_version_test.py` | the `nn::codec` VP9 ABI, the Jcms peripheral stubs, the system service host bindings and the NVN minor version per target | no |
 | `tests\input_script_test.py --cc <clang>` | the scripted input parser and scheduler (`runtime/input_script.c`) on synthetic clocks: ticks, timed events, holds, mixed scripts, the landing summary | no |
 | `tests\ov_nfp_test.py --cc <clang>` | the amiibo reader (`runtime/ov_nfp.c`) on made-up dumps | no |
+| `tests\lan_test.py --cc <clang> --steam-loopback --steam-bridge --eos-bridge --direct-bridge` | the multiplayer: the network layer, the game's hooks, the helper clients with stand-ins for Steam, Epic and the direct helper, the Network tab; `--direct-real` adds the real direct helper; no network beyond this computer | no |
+| `tests\direct_core_test.py --cc <clang>`, `tests\direct_net_test.py --cc <clang>` | the direct connection's handshake and invitations, with fuzzing, and its helper on local addresses (`runtime/direct`) | no |
+| `tests\net_install_test.py --cc <clang>` | finding and checking the network helpers and the vendors' files (`runtime/net_install.c`) | no |
 | `tests\raiders_tick_test.py --cc <clang>` | the Raiders fixed tick (`runtime/raiders_tick.c`) on a synthetic clock: steps per frame, step phases, stalls, the catch-up present wait and the draw-only frame's rules | no |
 | `tests\updater_test.py --cc <clang>` | the F1 menu's updater (`runtime/updater.c`) with a made-up GitHub answer and stand-ins for curl and tar: versions, refused names, addresses and hashes, the work folder, the setup it starts; no network | no |
 | `tests\fg_pace_test.py --cc <clang>` | the pacing arithmetic of the frame generation (`runtime/fg_pace.h`) on a synthetic clock: the interval average, its clamps, the hitch rule, even spacing | no |

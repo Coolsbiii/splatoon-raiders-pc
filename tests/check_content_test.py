@@ -2,10 +2,12 @@
 
 Run: python tests/check_content_test.py
 """
+import base64
 import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -90,14 +92,83 @@ class ContentTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_filename_checks_do_not_need_worktree_files(self):
-        for name, message in [('nested/main', 'name of a Switch executable module'),
-                              ('nested/module.NSO', 'blocked file type .NSO')]:
+        for name, message in [('nested/main', 'blocked executable or proprietary SDK file name'),
+                              ('nested/module.NSO', 'blocked file type .NSO'),
+                              ('sdk/eos_sdk.h', 'blocked executable or proprietary SDK file name'),
+                              ('net/steam/spr-steam-bridge.exe', 'blocked executable or proprietary SDK file name'),
+                              ('net/steam/steam_api64.dll', 'blocked executable or proprietary SDK file name'),
+                              ('net/steam/libsteam_api.so', 'blocked executable or proprietary SDK file name'),
+                              ('net/eos/EOSSDK-Win64-Shipping.dll', 'blocked executable or proprietary SDK file name'),
+                              ('net/eos/libEOSSDK-Linux-Shipping.so', 'blocked executable or proprietary SDK file name'),
+                              ('net/eos/spr-eos-bridge.exe', 'blocked executable or proprietary SDK file name'),
+                              ('net/eos/eos_config.ini', 'blocked executable or proprietary SDK file name'),
+                              ('net/eos/eos_config.ini.bak', 'blocked executable or proprietary SDK file name')]:
             with self.subTest(name=name):
                 # A synthetic NSO header, not an extracted executable.
                 path = self.stage(name, b'NSO0' + bytes(60))
                 path.unlink()
                 self.assert_rejected(self.check(), message)
                 self.git('rm', '--cached', '--', name)
+
+    def test_project_eos_bridge_header_is_allowed(self):
+        path = self.stage('runtime/platform/eos_bridge.h', SAFE)
+        path.unlink()
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, '')
+
+    def test_eos_config_example_rejects_populated_credentials(self):
+        path = self.stage('tools/eos_bridge/eos_config.example.ini', b'client_secret = topsecret\n')
+        path.unlink()
+        self.assert_rejected(self.check(), 'must not contain populated credentials')
+
+    def test_epic_credentials_are_refused_in_any_text_file(self):
+        value = b'xyza7891' + b'Ab3' * 8
+        for name, text in [('notes/room.md', b'- **client_secret** = `' + value + b'`\n'), ('my_eos.ini', b'client_id=' + value),
+                           ('a.json', b'{"DeploymentId": "' + value + b'"}'), ('LOG', b'Client_Secret: ' + value)]:
+            with self.subTest(name=name):
+                self.stage(name, text)
+                self.assert_rejected(self.check(), 'credentials of an Epic product')
+                self.git('rm', '-f', '--cached', '--', name)
+        self.stage('guide.md', b'client_secret = <your value>\nclient_id =\nproduct_id = xxxxxxxxxxxxxxxxxxxxxxxxxxxx\n')
+        self.assertEqual(self.check().returncode, 0)
+
+    def test_direct_connection_invitations_are_refused_everywhere(self):
+        # made here: a whole one in this file would be refused too
+        invitation = 'SPRD1-' + base64.urlsafe_b64encode(bytes([1, 4, 2, 0]) + bytes(range(7, 81))).decode()
+        self.assertEqual(len(invitation), 110)
+        a, b, c = invitation[:4], invitation[4:60], invitation[60:]
+        for name, data in [('notes.md', f'join me: {invitation}!'.encode()), ('test.c', f'"{invitation}"'.encode()), ('LOG', invitation.encode()),
+                           ('win.txt', f'x {invitation}'.encode('utf-16')), ('wrap.md', f'> {a}{b}\r\n> {c}\n'.encode()),
+                           ('split.c', f'"{a}" "{b}"\n    "{c}"'.encode()), ('lines.c', f'"{a}{b}\\\n{c}"'.encode()),
+                           ('joined.py', f"('{a}' +\n '{b}' + '{c}')".encode()), ('list.json', f'["{a}{b}", "{c}"]'.encode()),
+                           ('note.c', f'// {a}{b}\n// {c}\n'.encode()), ('damaged.md', f'{a}{b}\n{c[:-1]}x'.encode()),
+                           ('late.md', f'SPRD1- is how it starts, {a}{b}\n{c}'.encode())]:
+            with self.subTest(name=name):
+                self.stage(name, data)
+                self.assert_rejected(self.check(), 'contains an invitation to a direct connection')
+                self.git('rm', '-f', '--cached', '--', name)
+        words = 'and then come many ordinary words without any mark between them ' * 4
+        for text in (f'It starts with SPRD1- and has 104 more characters: {invitation[:-1]}', f'SPRD1- {words}', f'"SPRD1-{"A" * 104}"',
+                     f'SPRD1-{"x" * 60}\n{"x" * 60}'):
+            self.stage('about.md', text.encode())
+            self.assertEqual(self.check().returncode, 0, text)
+
+    def test_looking_for_invitations_stays_fast(self):
+        for data in (b'SPRD1-' * 170000, b'SPRD1- ' * 140000, b'" \n\\' * 250000, b'S' * 1000000):
+            began = time.perf_counter()
+            content.has_invitation(data)
+            self.assertLess(time.perf_counter() - began, 5)
+
+    def test_a_players_address_file_is_refused(self):
+        for name in ('net/direct/local.txt', 'build/x/Net/Direct/Local.txt', 'net/direct/local.txt.4711.12.tmp'):
+            with self.subTest(name=name):
+                self.stage(name, SAFE).unlink()
+                self.assert_rejected(self.check(), "a player's own internet address")
+                self.git('rm', '--cached', '--', name)
+        self.stage('docs/local.txt', SAFE)
+        self.stage('net/direct/local.txt.md', SAFE)
+        self.assertEqual(self.check().returncode, 0)
 
     def test_git_special_and_unicode_paths(self):
         name = 'nested [directory]/-caf\u00e9 notes.txt'

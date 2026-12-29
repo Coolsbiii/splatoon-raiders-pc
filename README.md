@@ -145,6 +145,12 @@ From a source checkout, the same setup runs with the repository's Python environ
 .venv\Scripts\python.exe -m installer.gui
 ```
 
+## Multiplayer
+
+Up to four players can raid together. At the radio in camp, **Local Play** plays in the home network, and **Online Play** uses Steam, Epic Online Services or a direct connection to the host, chosen in F1 > Network. The game never connects to Nintendo's servers. Valve's and Epic's files are not included, the guide says how each player adds them.
+
+Everything about it, step by step: [docs/multiplayer.md](docs/multiplayer.md). Only play with people you trust.
+
 ## Build
 
 The project uses the toolchain documented in [docs/building.md](docs/building.md): MSYS2 UCRT64 Clang and Ninja, plus

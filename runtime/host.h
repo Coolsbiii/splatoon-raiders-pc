@@ -302,6 +302,9 @@ void raiders_wide_scissor(uint64_t lr, uint64_t x19, uint64_t x20, int *x, int *
                                                            // layout's scissor pane to where the wide HUD draws it
 void raiders_low_res_init(void);                           // boot, before graphics: TOTK_RAIDERS_RES=720p or 900p
 void raiders_3d_init(void);                                // raiders_3d.c, before hostfn_seal
+void raiders_net_init(void);                               // raiders_net.c, before hostfn_seal
+void lan_say_leaving(void);                                // ov_lan.c, the program ends: the session's players hear it first
+int lan_error_is_left(void);                               // ov_lan.c, the game shows a communication error; 1: a player quit just now
 int raiders_3d_live(void);                                 // 1: this build can draw the 3D below two thirds
 int vk_dlss_available(void);   // vk_dlss.c: DLSS can run here (NVIDIA GPU, nvngx_dlss.dll next to the exe, no failure so far)
 int raiders_scene_full(void);                              // started with TOTK_RAIDERS_3D=full: the 3D at the output's size

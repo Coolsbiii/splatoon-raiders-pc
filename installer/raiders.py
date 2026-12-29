@@ -24,6 +24,7 @@ import os
 import shutil
 import signal
 import struct
+import sys
 import tempfile
 import time
 from dataclasses import replace
@@ -43,6 +44,9 @@ DEST_OWNER = '.spr-install-owner.json'
 EXE_NAME = 'spr-recomp' + B.EXE
 INI = 'spr.ini'                    # the settings file (runtime/cfg.c find_ini)
 OLD_INIS = ('dkb.ini', 'totk.ini')   # its older names, newest first: their settings carry over
+DIRECT_BRIDGE = sys.platform != 'darwin'
+DIRECT_BRIDGE_REL = Path('net') / 'direct' / ('spr-direct-bridge' + B.EXE)
+DIRECT_GUIDE_REL = Path('net') / 'direct' / 'READ ME.txt'
 MODULES = ('main', 'sdk', 'subsdk0')
 EXEFS_FILES = ('main', 'main.npdm', 'rtld', 'sdk', 'subsdk0')
 NUP_PART = '.setup-nup'   # the .nup is extracted here, inside the install folder, then renamed into place
@@ -217,7 +221,7 @@ def plain_destination(dest, dlls=()):
     files = (STATE, STATE + '.tmp', DEST_OWNER, '.dkb-setup.lock', INI, INI + '.tmp', *OLD_INIS,
              'romfs-index.bin', 'seed-nvn2.bin', EXE_NAME, 'totk_xlate' + B.EXE, 'totk_xlate.id',
              *PC_REDRAW_FILES, *(p.name for p in dlls))
-    for name in ('exefs', 'romfs', NUP_PART, XBOX_DIR, PC_DIR, PS_DIR, *PC_REDRAW_DIRS, *files,
+    for name in ('exefs', 'romfs', 'net', NUP_PART, XBOX_DIR, PC_DIR, PS_DIR, *PC_REDRAW_DIRS, *files,
                  *(name + '.setup-part' for name in files)):
         B.plain_tree(dest / name)
 
@@ -578,6 +582,16 @@ def march(ctx):
     return 'x86-64-v2' if host and not host.get('x86_64_v3', True) else 'x86-64-v3'
 
 
+def ensure_direct_dir(dest):
+    """Create <dest>/net/direct safely without following links or touching other files under net/."""
+    B.plain_tree(dest / 'net')
+    for folder in (dest / 'net', dest / 'net' / 'direct'):
+        B.ensure_plain(folder)
+        if folder.exists() and not folder.is_dir():
+            raise InstallError('spr.dest_unrelated', path=str(folder))
+        folder.mkdir(exist_ok=True)
+
+
 class Compile(Step):
     id = 'compile'
 
@@ -591,10 +605,24 @@ class Compile(Step):
     def current(self, ctx, record):
         exe = ctx.dest / EXE_NAME
         try:
-            return (exe.is_file() and B.sha256(exe) == record.get('sha256') and
-                    B.sha256(ctx.dest / 'romfs-index.bin') == record.get('index_sha256') and
-                    all(B.sha256(ctx.dest / p.name) == B.sha256(p) for p in ctx.layout.dlls))
-        except OSError:
+            ok = (exe.is_file() and B.sha256(exe) == record.get('sha256') and
+                  B.sha256(ctx.dest / 'romfs-index.bin') == record.get('index_sha256') and
+                  all(B.sha256(ctx.dest / p.name) == B.sha256(p) for p in ctx.layout.dlls))
+            if not ok or not DIRECT_BRIDGE:
+                return ok
+            bridge = ctx.dest / DIRECT_BRIDGE_REL
+            B.ensure_plain(bridge)
+            if not bridge.is_file() or B.sha256(bridge) != record.get('direct_bridge_sha256'):
+                return False
+            expect_guide = (record.get('direct_guide_sha256') is not None or
+                            (ctx.layout.runtime / 'direct' / 'player_guide.txt').is_file())
+            if expect_guide:
+                guide = ctx.dest / DIRECT_GUIDE_REL
+                B.ensure_plain(guide)
+                if not guide.is_file() or B.sha256(guide) != record.get('direct_guide_sha256'):
+                    return False
+            return True
+        except (OSError, InstallError):
             return False
 
     def run(self, ctx):
@@ -617,7 +645,16 @@ class Compile(Step):
         run_tool(ctx, self.id, args)
         for p in (out / EXE_NAME, out / 'romfs-index.bin', *ctx.layout.dlls):
             B.copy_file(p, ctx.dest / p.name)
-        return {'sha256': B.sha256(ctx.dest / EXE_NAME), 'index_sha256': B.sha256(ctx.dest / 'romfs-index.bin')}
+        record = {'sha256': B.sha256(ctx.dest / EXE_NAME), 'index_sha256': B.sha256(ctx.dest / 'romfs-index.bin')}
+        if DIRECT_BRIDGE:
+            ensure_direct_dir(ctx.dest)
+            B.copy_file(out / DIRECT_BRIDGE_REL, ctx.dest / DIRECT_BRIDGE_REL)
+            record['direct_bridge_sha256'] = B.sha256(ctx.dest / DIRECT_BRIDGE_REL)
+            guide_src = out / DIRECT_GUIDE_REL
+            if guide_src.is_file():
+                B.copy_file(guide_src, ctx.dest / DIRECT_GUIDE_REL)
+                record['direct_guide_sha256'] = B.sha256(ctx.dest / DIRECT_GUIDE_REL)
+        return record
 
 
 class Shaders(Step):
@@ -659,10 +696,17 @@ class Prepare(Step):
     def key(self, ctx):
         return B.digest(ctx.keys['compile'], ctx.keys['dkb_translator'], ctx.state['lang'],
                         B.sha256(ctx.layout.tools / XBOX_TOOL), B.sha256(ctx.layout.tools / PC_TOOL),
-                        B.sha256(ctx.layout.tools / PC_ICONS))
+                        B.sha256(ctx.layout.tools / PC_ICONS), B.tree_key(ctx.layout.net) if ctx.layout.net else '')
 
     def current(self, ctx, record):
-        return record.get('selftest') is True
+        try:
+            return record.get('selftest') is True and all(B.sha256(p) == B.sha256(to) for p, to in self.net_files(ctx))
+        except OSError:
+            return False
+
+    def net_files(self, ctx):
+        net = ctx.layout.net
+        return [(p, ctx.dest / 'net' / p.relative_to(net)) for p in sorted(net.rglob('*')) if p.is_file()] if net else []
 
     def run(self, ctx):
         for name in (INI, INI + '.tmp', *OLD_INIS):
@@ -670,6 +714,8 @@ class Prepare(Step):
         ini.write(ctx.dest, ctx.state['lang'], ctx.layout.ini_example, INI, fallbacks=OLD_INIS)
         self.xbox_prompts(ctx)
         self.pc_prompts(ctx)
+        for p, to in self.net_files(ctx):   # what the player or the game added there stays
+            B.copy_file(p, to)
         run_tool(ctx, self.id, [ctx.dest / EXE_NAME, '--selftest'])
         return {'selftest': True}
 

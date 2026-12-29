@@ -63,6 +63,7 @@ class Layout:
     shader_list: Path | None = None   # None: dev, read from refs/MacNativeGames through git
     ini_example: Path | None = None
     temp: Path | None = None
+    net: Path | None = None           # the network helpers for net/ beside the game, when the package has them
     sysroot: Path | None = None       # Linux release: what the game links against, instead of the host's
 
     @property
@@ -116,6 +117,7 @@ def release_layout(root):
         ini_example=next((p for p in (root / 'spr.ini.example', root / 'dkb.ini.example') if p.is_file()), root / 'totk.ini.example'),   # one per release (make_release.py GAMES)
         # Linux: None, the install folder's .setup-temp (installer/cli.py): the AppImage is mounted read-only, and on
         # a Steam Deck /home is often too full for the generated C while the install folder is on the SD card
+        net=root / 'net' if (root / 'net').is_dir() else None,
         temp=root / 'temp' if WIN else None,
         sysroot=None if WIN else root / 'llvm' / 'sysroot')
 

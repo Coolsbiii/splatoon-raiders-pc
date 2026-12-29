@@ -94,6 +94,16 @@ static void desc_set(Desc &d, UiTextId desc, const char *key, const CfgMeta *m, 
 
 void opt_focus_first(void) { g_focus_req = true; }
 
+// The last item takes the cursor. A window that was not drawn in the frame before (another one was, a message for example)
+// counts as new, and ImGui would move the cursor to its first item, a tab, in the next frame.
+void opt_take_cursor(void) {
+    ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
+    ImGui::SetNavCursorVisible(true);
+    ImGuiContext &g = *ImGui::GetCurrentContext();
+    g.NavInitRequest = false;
+    g.NavInitResult.ID = 0;
+}
+
 void opt_focus_key(const char *key) { snprintf(g_focus_key, sizeof g_focus_key, "%s", key); }
 
 void opt_reserve_bottom(float h) { g_bottom = h; }
@@ -167,8 +177,7 @@ static int row(const char *key, UiTextId label, UiTextId desc, const RowView &v)
     ImGui::PopStyleColor();
     bool to_key = g_focus_key[0] && !strcmp(key, g_focus_key);
     if (g_take_first || to_key) {
-        ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
-        ImGui::SetNavCursorVisible(true);
+        opt_take_cursor();
         if (g_take_first) ImGui::SetScrollY(0);   // the page's top: text and a heading above the first row show
         else ImGui::ScrollToItem(ImGuiScrollFlags_KeepVisibleEdgeY);   // as a cursor move would (the last row whole)
         g_take_first = false;
@@ -318,6 +327,12 @@ void opt_text(UiTextId text, bool warn) {
     ImGui::PopTextWrapPos();
 }
 
+void opt_line(const char *text) {
+    ImGui::PushTextWrapPos(0);
+    ImGui::TextDisabled("%s", text);
+    ImGui::PopTextWrapPos();
+}
+
 bool opt_choice_list(const char *key, UiTextId label, const char *const *values, const char *const *names, int n,
                      UiTextId desc, int cur, const char *note) {
     const CfgMeta *m = cfg_meta(key);
@@ -445,8 +460,7 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
         snprintf(id, sizeof id, "%s#%d", key, c);
         bool to_key = g_focus_key[0] && !strcmp(id, g_focus_key);
         if (g_take_first || to_key) {
-            ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
-            ImGui::SetNavCursorVisible(true);
+            opt_take_cursor();
             if (g_take_first) ImGui::SetScrollY(0);
             else ImGui::ScrollToItem(ImGuiScrollFlags_KeepVisibleEdgeY);
             g_take_first = false;

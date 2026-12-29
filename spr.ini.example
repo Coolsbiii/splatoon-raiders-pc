@@ -298,6 +298,37 @@
 # Experimental Switch 2 reads of up to 4 KiB without waiting; requires replay_async = 1. Opt-in only: its background
 # write-back can overwrite mapped CPU writes made after invalidate returns. Keep 0 for synchronous read-back.
 # nx2_read_nowait = 0
+# Local Play (Splatoon Raiders, at the radio in camp) uses the adapter with the default route. When that is the wrong one, a VPN for example: the own address of the right adapter.
+# Packets never leave that adapter's network. Default: none.
+# lan_addr = 192.168.1.20
+# The service behind Online Play (F1 menu, Network tab): steam, eos (Epic Online Services), direct (straight to the host,
+# who forwards a port), or lan: the first of Steam and Epic that is installed in net/ beside the game, never direct. Local
+# Play never uses it. Default: lan.
+# net_transport = lan
+# Online Play over Steam. ask: the game asks whether to host or join; auto: look 12 seconds for a Steam friend's room
+# and open one for friends when there is none; friends: open one for friends; invite: open one for invited players only;
+# join: look 45 seconds for a friend's room or an invitation. Four players at most. Default: ask.
+# steam_lobby = ask
+# Online Play over Epic. ask: the game asks each time; host: open a room and get its code; join: enter the room whose
+# code was pasted in the Network tab. Codes are never saved in this file. Default: ask.
+# eos_lobby = ask
+# Online Play over a direct connection. ask: the game asks each time; host: open a room; join: enter the room of an
+# invitation that was pasted in the Network tab. Invitations and your internet address are never saved in this file.
+# Default: ask.
+# direct_lobby = ask
+# The UDP port the host opens and forwards in the router, 1024 to 65535, but not 35000 or 49152. Default: 28472.
+# direct_port = 28472
+# 1: the host is asked before a friend with an invitation comes in. 0: an invitation is enough. Default: 1.
+# direct_confirm = 1
+# 1: show direct join requests over the game in camp (Decide later leaves them in Network). 0: toast only. Default: 1.
+# direct_popup = 1
+# 1: new direct invitations allow up to three requests (including refusals) and always ask. 0: one friend. Default: 0.
+# direct_squad = 0
+# Splatoon Raiders: how many seconds a raid waits for players who are still loading (20 to 300, the game's own is 20).
+# Every player's own game counts, so all need the same value.
+# raid_wait = 90
+# The helper programs belong in net/steam/, net/eos/ and net/direct/ beside the game. For testing, the environment variables
+# TOTK_STEAM_BRIDGE, TOTK_EOS_BRIDGE and TOTK_DIRECT_BRIDGE name another program with its full path; this file cannot.
 # Extra lines in the log, comma separated: svc, host, ipc, fs, gfx, perf, sched, audio, present or all. The menu's
 # Performance log sets perf (frame timings). Default: none.
 # trace = perf

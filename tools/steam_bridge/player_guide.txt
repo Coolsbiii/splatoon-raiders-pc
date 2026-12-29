@@ -1,0 +1,25 @@
+Online Play over Steam: one file to add
+========================================
+
+This folder needs one file that only Valve may give out: steam_api64.dll
+
+1. Open https://partner.steamgames.com/downloads/list and sign in with your Steam account
+   and accept Valve's agreement. Download the Steamworks SDK (a ZIP file).
+2. In the ZIP open  sdk > redistributable_bin > win64  and copy steam_api64.dll into this folder.
+   Take the one from win64, not steam_api.dll. Leave the other files here as they are.
+3. Start Steam and sign in. Then start the game.
+4. In the game press F1 and open Network. The row "Steam SDK file" now says Installed.
+5. Agree on a host. Everyone must be a direct Steam friend of the host. At the radio in camp, the host chooses
+   Online Play, then "Host for friends". Wait for "You opened a room".
+6. The others choose Online Play, then "Join a friend". The game looks for a room and takes invitations for 45 seconds.
+   Once everyone has joined, one player creates a room with Y and the others pick it in the list (X refreshes it).
+
+F1 > Network > Steam room defaults to "Ask each time". You can also save a choice there.
+"Steam room" on Automatic decides by itself: it looks 12 seconds for a friend's room and opens one when there is none.
+If two of you see "You opened a room", you are in two rooms and cannot meet: hold ZR in the room list and use step 5.
+
+Everyone needs the same version of the game and their own copy of steam_api64.dll. While you play, Steam shows the
+game as "Spacewar", Valve's test entry. To choose Online Play or Local Play again, hold ZR in the room list.
+
+Only play with people you trust. The connection keeps strangers out and hides your IP address from the others, but the
+game itself reads whatever the players in your room send, and it was made for a console, not for a PC.

@@ -25,6 +25,26 @@ typedef struct { const char *lang; const char *const *text; } Row;
     [UI_SWKBD_TITLE] = title, [UI_SWKBD_PROMPT] = prompt, [UI_SWKBD_DEFAULT_NAME] = name, [UI_SWKBD_OK] = ok, \
     [UI_SWKBD_CANCEL] = cancel, [UI_SWKBD_PAD_HINT] = hint, LANG_NAMES
 
+#ifdef _WIN32
+#define STEAM_LIB_FILE "steam_api64.dll"
+#define STEAM_LIB_SUBDIR "sdk/redistributable_bin/win64"
+#define EOS_LIB_FILE "EOSSDK-Win64-Shipping.dll"
+#define KO_LIB_OBJ "을"
+#define KO_LIB_AND "과"
+#elif defined(__APPLE__)
+#define STEAM_LIB_FILE "libsteam_api.dylib"
+#define STEAM_LIB_SUBDIR "sdk/redistributable_bin/osx"
+#define EOS_LIB_FILE "libEOSSDK-Mac-Shipping.dylib"
+#define KO_LIB_OBJ "을"
+#define KO_LIB_AND "과"
+#else
+#define STEAM_LIB_FILE "libsteam_api.so"
+#define STEAM_LIB_SUBDIR "sdk/redistributable_bin/linux64"
+#define EOS_LIB_FILE "libEOSSDK-Linux-Shipping.so"
+#define KO_LIB_OBJ "를"
+#define KO_LIB_AND "와"
+#endif
+
 static const char *const text_en[UI_TEXT_COUNT] = {
     SWKBD("Text entry", "Enter a name", "Horse", "OK", "Cancel", "Controller: A = OK, B = Cancel"),
 
@@ -419,6 +439,211 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_OV_NO_UPSCALER] = "no upscaler",
     [UI_MENU_OV_FMT_FSR] = "AMD FSR 1, sharpness %d%%", [UI_MENU_OV_SCALE_NONE] = "none (1:1)",
     [UI_MENU_OV_SCALE_BILINEAR] = "bilinear",
+    [UI_MENU_GAME_ERROR] = "The game reports an error: %s",
+    [UI_MENU_NO_LOCAL_PLAY] = "Local Play needs the console's own wireless.\nLAN Play works in your home network instead: hold L + R and press the left\nstick in for 3 seconds, then choose LAN Play.",
+    // Network
+    [UI_MENU_TAB_NETWORK] = "Network",
+    [UI_MENU_NET_AUTO] = "Automatic",
+    [UI_MENU_NET_CANNOT] = "Could not connect: %s. See the Network tab in the F1 menu.",
+    [UI_MENU_NET_TRANSPORT] = "Online Play uses",
+    [UI_MENU_NET_TRANSPORT_DESC] = "The service behind Online Play at the radio in camp. Steam is the main way "
+        "to play online, Epic is for groups that do not want to use Steam. Automatic takes the one that is "
+        "installed, Steam first. Changes apply the next time you choose Online Play.",
+    [UI_MENU_NET_LAN] = "Local Play",
+    [UI_MENU_NET_LAN_DESC] = "Play on your home network: at the radio in camp, choose Local Play. Nothing goes over the internet.",
+    [UI_MENU_NET_ADDR_AUTO] = "Network adapter selected automatically.",
+    [UI_MENU_NET_ADDR_SET] = "A LAN adapter address is set with lan_addr.",
+    [UI_MENU_NET_STEAM] = "Steam Networking",
+    [UI_MENU_NET_LOBBY] = "Steam room",
+    [UI_MENU_NET_STEAM_QUESTION] = "Host a room or join a Steam friend? The host goes first. Everyone must be "
+        "a Steam friend of the host.",
+    [UI_MENU_NET_LOBBY_DESC] = "Ask each time lets you host or join at the radio. Join looks for a friend's room "
+        "and accepts invitations for 45 seconds. Automatic searches for 12 seconds, then hosts if no room is found. "
+        "Only play with people you trust. Hold ZR in the room list to choose again.",
+    [UI_MENU_NET_INVITE] = "Host, invitation only",
+    [UI_MENU_NET_FRIENDS] = "Host for friends",
+    [UI_MENU_NET_JOIN] = "Join a friend",
+    [UI_MENU_NET_FRAMEWORK] = "Steam SDK file",
+    [UI_MENU_NET_FRAMEWORK_DESC] = "The game brings its own Steam helper. Only Valve's " STEAM_LIB_FILE " is "
+        "missing, and you add it yourself: take it from the Steamworks SDK and put it in net/steam/ next to the "
+        "game. A guide is in that folder.",
+    [UI_MENU_NET_INSTALLED] = "Installed",
+    [UI_MENU_NET_PARTIAL] = "Missing files",
+    [UI_MENU_NET_NONE] = "Not installed",
+    [UI_MENU_NET_LOADING] = "Downloading %d%%",
+    [UI_MENU_NET_FAILED] = "Failed",
+    [UI_MENU_NET_CANCEL_HINT] = "Select the row again to cancel the download.",
+    [UI_MENU_NET_NEEDS_BRIDGE] = "Online Play needs Valve's Steam SDK file, see below.",
+    [UI_MENU_NET_UNAVAILABLE] = "Steam Networking is selected, but its SDK file is missing. Add it below or "
+        "choose Automatic.",
+    [UI_MENU_NET_UNKNOWN] = "The configured transport is unavailable. Choose a supported transport.",
+    [UI_MENU_NET_MANUAL] = "This cannot be downloaded here. Open the folder and add the missing file.",
+    [UI_MENU_NET_ASK] = "Install the Steam bridge? The downloaded files are checked against their expected SHA-256 "
+        "hashes before installation. By installing, you accept the applicable licence.",
+    [UI_MENU_NET_MANUAL_ASK] = "Steam needs one file from Valve: " STEAM_LIB_FILE " from the Steamworks SDK "
+        "(" STEAM_LIB_SUBDIR "). Put it in net/steam/ next to the game. A guide is in the folder. "
+        "Nothing is downloaded.",
+    [UI_MENU_NET_LICENCE] = "Read the licence",
+    [UI_MENU_NET_ACCEPT] = "Accept and install",
+    [UI_MENU_NET_OPEN] = "Open folder",
+    [UI_MENU_NET_FOLDER] = "Open the Steam folder",
+    [UI_MENU_NET_FOLDER_DESC] = "Opens net/steam/ next to the game. " STEAM_LIB_FILE " from the Steamworks SDK goes "
+        "there. Only use files you trust.",
+    [UI_MENU_NET_OVERRIDE] = "The helper program named by TOTK_STEAM_BRIDGE is in use.",
+    [UI_MENU_NET_OVERRIDE_BAD] = "The helper program named by TOTK_STEAM_BRIDGE is invalid or unavailable.",
+    [UI_MENU_NET_EOS] = "Epic Online Services",
+    [UI_MENU_NET_EOS_LOBBY] = "Epic room",
+    [UI_MENU_NET_EOS_LOBBY_DESC] = "Online Play at the radio in camp asks whether you want to host or to join "
+        "with a code. The host gets a room code for up to three friends. No Epic account is needed. Only play "
+        "with people you trust."
+        " To end it and choose again, hold ZR in the room list.",
+    [UI_MENU_NET_EOS_HOST] = "Host a room",
+    [UI_MENU_NET_EOS_JOIN] = "Join with a code",
+    [UI_MENU_NET_EOS_FRAMEWORK] = "Epic SDK",
+    [UI_MENU_NET_EOS_FRAMEWORK_DESC] = "Only for groups that do not want to use Steam. Your group needs its own "
+        "free Epic product, with its values in net/eos/eos_config.ini. The guide in that folder explains it. "
+        "This downloads Epic's library, after a question. No restart is needed.",
+    [UI_MENU_NET_EOS_FOLDER] = "Open the Epic folder",
+    [UI_MENU_NET_EOS_FOLDER_DESC] = "Opens net/eos/ next to the game. " EOS_LIB_FILE " and "
+        "eos_config.ini belong there. Only use files you trust.",
+    [UI_MENU_NET_EOS_ASK] = "Download the Epic Online Services SDK? The game gets Epic's file "
+        EOS_LIB_FILE " (19 MB) from GitHub and checks it with its SHA-256 hash before it is used. By "
+        "installing, you accept Epic's licence. You also need an eos_config.ini with the values of your group's "
+        "own Epic product.",
+    [UI_MENU_NET_EOS_MANUAL_ASK] = "A file is missing or damaged in net/eos/ next to the game. "
+        EOS_LIB_FILE " and eos_config.ini with the values of your group's own Epic product belong "
+        "there. The guide in the folder explains it. Nothing is downloaded.",
+    [UI_MENU_NET_EOS_COPY] = "Copy room code",
+    [UI_MENU_NET_EOS_COPY_DESC] = "Copies the code of your open room again, to send it to your friends.",
+    [UI_MENU_NET_EOS_PASTE] = "Paste room code",
+    [UI_MENU_NET_EOS_PASTE_DESC] = "Takes the 12-character room code from the clipboard. Do this before you "
+        "choose Online Play. The code is never saved.",
+    [UI_MENU_NET_EOS_WAIT] = "Choose Online Play at the radio in camp to get a room code.",
+    [UI_MENU_NET_EOS_INVALID] = "The clipboard does not contain a valid 12-character room code.",
+    [UI_MENU_NET_EOS_UNAVAILABLE] = "Epic Online Services is selected, but its SDK is not installed. Install it "
+        "below or choose Automatic.",
+    [UI_MENU_NET_EOS_OVERRIDE] = "The helper program named by TOTK_EOS_BRIDGE is in use.",
+    [UI_MENU_NET_EOS_OVERRIDE_BAD] = "The helper program named by TOTK_EOS_BRIDGE is invalid or unavailable.",
+    [UI_MENU_NET_EOS_EACH] = "Ask each time",
+    [UI_MENU_NET_EOS_QUESTION] = "Host a room and get a code for your friends, or enter the code a friend gave "
+        "you.",
+    [UI_MENU_NET_EOS_ENTER] = "Enter your friend's room code.",
+    [UI_MENU_NET_EOS_DELETE] = "Delete",
+    [UI_MENU_NET_EOS_GO] = "Join",
+    [UI_MENU_NET_EOS_CODE] = "Room code: %s\nSend it to your friends.",
+    [UI_MENU_NET_EOS_CODE_COPIED] = "Room code: %s (copied)\nSend it to your friends.",
+    [UI_MENU_NET_OPENED] = "You opened a room.\nYour friends can join with Online Play now.",
+    [UI_MENU_NET_JOINED] = "You joined a friend's room.",
+    [UI_MENU_NET_RAID_WAIT] = "Still waiting for the other players to load. Please leave the game open.",
+    [UI_MENU_NET_PLAYER_LEFT] = "A player left the game.",
+    [UI_MENU_NET_PLAYER_LEFT_END] = "A player left the game, so the session has ended.\nThis is not a connection problem.",
+    [UI_MENU_NET_DIRECT_PASTE_HAVE] = "Your invitation from the Network menu is ready.",
+    [UI_MENU_NET_DIRECT_PASTE_COPIED] = "The invitation you copied is ready.",
+    [UI_MENU_NET_DIRECT] = "Direct connection",
+    [UI_MENU_NET_DIRECT_ABOUT] = "Straight to the host, with no server in between. The host forwards one UDP "
+        "port in the router and sends each friend an invitation. The host and each friend can see each other's "
+        "internet address, so use Steam if you can.",
+    [UI_MENU_NET_DIRECT_UNAVAILABLE] = "Direct connection is selected, but its helper program is missing. "
+        "Unpack the game's package again or choose Automatic.",
+    [UI_MENU_NET_DIRECT_OVERRIDE] = "The helper program named by TOTK_DIRECT_BRIDGE is in use.",
+    [UI_MENU_NET_DIRECT_OVERRIDE_BAD] = "The helper program named by TOTK_DIRECT_BRIDGE is invalid or "
+        "unavailable.",
+    [UI_MENU_NET_DIRECT_ROOM] = "Room",
+    [UI_MENU_NET_DIRECT_ROOM_DESC] = "What Online Play at the radio in camp does when it uses the direct "
+        "connection. Ask each time: you choose there. Host: opens a room for up to three friends. Join: enters "
+        "the room of the invitation you pasted.",
+    [UI_MENU_NET_DIRECT_HOST] = "Host",
+    [UI_MENU_NET_DIRECT_JOIN] = "Join",
+    [UI_MENU_NET_DIRECT_PORT] = "Port",
+    [UI_MENU_NET_DIRECT_PORT_DESC] = "The UDP port of your room. The host forwards it in the router to this "
+        "computer. Friends who join do not need to set anything. A change applies to the next room.",
+    [UI_MENU_NET_DIRECT_PORT_ENTER] = "Enter the UDP port that your router forwards to this computer.",
+    [UI_MENU_NET_DIRECT_PORT_BAD] = "Use a number from 1024 to 65535, but not 35000 or 49152.",
+    [UI_MENU_NET_DIRECT_ADDR] = "Internet address",
+    [UI_MENU_NET_DIRECT_ADDR_DESC] = "Only the host needs this. Your router shows it, often as the WAN or "
+        "internet address. The game does not look it up. It stays on this computer, in net/direct/, and is only "
+        "written into your invitations.",
+    [UI_MENU_NET_DIRECT_ADDR_NONE] = "Not set",
+    [UI_MENU_NET_DIRECT_ADDR_HIDDEN] = "Set (hidden)",
+    [UI_MENU_NET_DIRECT_ADDR_ENTER] = "Enter your internet address (IPv4), or paste it.",
+    [UI_MENU_NET_DIRECT_ADDR_BAD] = "This is not an address that friends can reach.",
+    [UI_MENU_NET_DIRECT_ADDR_PRIVATE] = "This is not your internet address, it belongs to a home network or a "
+        "VPN. It only works for My home invitations.",
+    [UI_MENU_NET_DIRECT_ADDR_SHARED] = "Your provider or VPN shares this address, so nobody can reach you with "
+        "it over the internet. It only works for My home invitations.",
+    [UI_MENU_NET_DIRECT_ADDR_UNSAVED] = "The address could not be saved in net/direct/. It is kept until you "
+        "close the game.",
+    [UI_MENU_NET_DIRECT_ADDR_SHOW] = "Show internet address",
+    [UI_MENU_NET_DIRECT_ADDR_SHOW_DESC] = "Shows your address in the row above for 10 seconds.",
+    [UI_MENU_NET_DIRECT_ADDR_PASTE] = "Paste",
+    [UI_MENU_NET_DIRECT_ADDR_FORGET] = "Forget it",
+    [UI_MENU_NET_DIRECT_SAVE] = "Save",
+    [UI_MENU_NET_DIRECT_CONFIRM] = "Ask before letting somebody in",
+    [UI_MENU_NET_DIRECT_CONFIRM_DESC] = "Check the six digits with your friend before letting them in. "
+        "Squad invitations always ask.",
+    [UI_MENU_NET_DIRECT_CONFIRM_ASK] = "Anyone with a single-use invitation can join before your friend does. "
+        "Squad invitations still ask about each player.",
+    [UI_MENU_NET_DIRECT_CONFIRM_OFF] = "Turn off",
+    [UI_MENU_NET_DIRECT_POPUP] = "Show join requests over the game",
+    [UI_MENU_NET_DIRECT_POPUP_DESC] = "Answer in camp or choose Decide later. During a raid, open Network to answer.",
+    [UI_MENU_NET_DIRECT_LATER] = "Decide later",
+    [UI_MENU_NET_DIRECT_SQUAD] = "One invitation for the squad",
+    [UI_MENU_NET_DIRECT_SQUAD_DESC] = "New invitations allow three requests, including refusals. Check each code. "
+        "The invitation ends after 10 minutes or when the room fills up.",
+    [UI_MENU_NET_DIRECT_SQUAD_COPIED] = "Invitation copied for up to three friends. Send it privately and check each code.",
+    [UI_MENU_NET_DIRECT_COPY_INTERNET] = "Copy invitation for: Internet",
+    [UI_MENU_NET_DIRECT_COPY_INTERNET_DESC] = "Copies a new invitation. Send it privately. It expires after 10 minutes.",
+    [UI_MENU_NET_DIRECT_COPY_HOME] = "Copy invitation for: My home",
+    [UI_MENU_NET_DIRECT_COPY_HOME_DESC] = "The same for a friend in your home network or in the same VPN. It "
+        "does not work over the internet.",
+    [UI_MENU_NET_DIRECT_NO_ROOM] = "Open a room with Online Play at the radio in camp first.",
+    [UI_MENU_NET_DIRECT_NO_ADDR] = "Set your internet address first.",
+    [UI_MENU_NET_DIRECT_NO_HOME] = "No home network was found on this computer.",
+    [UI_MENU_NET_DIRECT_INVITES_FULL] = "The room is full or too many invitations are open. Wait for a place or open "
+        "a new room.",
+    [UI_MENU_NET_DIRECT_PASTE] = "Paste invitation",
+    [UI_MENU_NET_DIRECT_PASTE_DESC] = "Takes a friend's invitation from the clipboard. It is kept until you use "
+        "it and is never saved.",
+    [UI_MENU_NET_DIRECT_PASTE_READY] = "Ready",
+    [UI_MENU_NET_DIRECT_PASTE_BAD] = "The clipboard does not contain a valid invitation.",
+    [UI_MENU_NET_DIRECT_PASTE_NONE] = "There is no invitation yet. Copy the one your friend sent you, then "
+        "choose Paste invitation.",
+    [UI_MENU_NET_DIRECT_PLAYERS] = "Players in your room",
+    [UI_MENU_NET_DIRECT_PLAYER2] = "Player 2",
+    [UI_MENU_NET_DIRECT_PLAYER3] = "Player 3",
+    [UI_MENU_NET_DIRECT_PLAYER4] = "Player 4",
+    [UI_MENU_NET_DIRECT_REMOVE] = "Remove",
+    [UI_MENU_NET_DIRECT_REMOVE_DESC] = "Removes this player from your room. To come back, the player needs a "
+        "new invitation.",
+    [UI_MENU_NET_DIRECT_KNOCK] = "A player wants to join",
+    [UI_MENU_NET_DIRECT_KNOCK_CODE] = "Code %s. Let the player in only when your friend tells you the same code.",
+    [UI_MENU_NET_DIRECT_KNOCK_TOAST] = "A player wants to join, code %s. Open the menu to answer.",
+    [UI_MENU_NET_DIRECT_LET_IN] = "Let in",
+    [UI_MENU_NET_DIRECT_LET_IN_DESC] = "The player joins your room. Check the code with your friend first.",
+    [UI_MENU_NET_DIRECT_REFUSE] = "Refuse",
+    [UI_MENU_NET_DIRECT_REFUSE_DESC] = "The player stays out. This uses up one request.",
+    [UI_MENU_NET_DIRECT_IDLE] = "No room is open.",
+    [UI_MENU_NET_DIRECT_OPEN] = "Your room is open, %d of 4 players.",
+    [UI_MENU_NET_DIRECT_NOBODY] = "Nobody has arrived yet.",
+    [UI_MENU_NET_DIRECT_JOINED] = "You are in a friend's room, %d of 4 players.",
+    [UI_MENU_NET_DIRECT_CONNECTING] = "Looking for the host...",
+    [UI_MENU_NET_DIRECT_WAITING] = "Waiting for the host to let you in. Your code: %s. Tell it to the host.",
+    [UI_MENU_NET_DIRECT_COPIED] = "Invitation copied. Send it in a private chat, it lets one player in.",
+    [UI_MENU_NET_DIRECT_NOT_COPIED] = "The invitation could not be copied. Copy one in the Network tab of the "
+        "menu.",
+    [UI_MENU_NET_DIRECT_OPENED] = "You opened a room. Copy an invitation in the Network tab of the menu.",
+    [UI_MENU_NET_DIRECT_CAME] = "A player joined.",
+    [UI_MENU_NET_DIRECT_LEFT] = "A player left.",
+    [UI_MENU_NET_DIRECT_OLD] = "Somebody used an invitation that is no longer valid. Send a new one.",
+    [UI_MENU_NET_DIRECT_WARNING] = "Direct connection has no server in between. Your friends can see your "
+        "internet address and you can see theirs. Someone who has it can disturb your connection, even later. "
+        "Use Steam if you can.",
+    [UI_MENU_NET_DIRECT_CONTINUE] = "Continue",
+    [UI_MENU_NET_DIRECT_QUESTION] = "Host a room and invite your friends, or join with an invitation that a "
+        "friend sent you.",
+    [UI_MENU_NET_DIRECT_JOIN_INVITE] = "Join with an invitation",
+    [UI_MENU_NET_DIRECT_INVITE_REFUSED] = "No invitation was made, the address or the port cannot be used. Check "
+        "both in the Network tab of the menu.",
 };
 
 static const char *const text_ru[UI_TEXT_COUNT] = {
@@ -823,6 +1048,214 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_OV_NO_UPSCALER] = "без апскейлера",
     [UI_MENU_OV_FMT_FSR] = "AMD FSR 1, резкость %d%%", [UI_MENU_OV_SCALE_NONE] = "нет (1:1)",
     [UI_MENU_OV_SCALE_BILINEAR] = "билинейное",
+    [UI_MENU_GAME_ERROR] = "Игра сообщает об ошибке: %s",
+    [UI_MENU_NO_LOCAL_PLAY] = "Для локальной игры нужна беспроводная связь самой консоли.\nВместо неё работает LAN Play в домашней сети: удерживайте L + R и нажатый\nлевый стик 3 секунды, затем выберите LAN Play.",
+    // Network
+    [UI_MENU_TAB_NETWORK] = "Сеть",
+    [UI_MENU_NET_AUTO] = "Автоматически",
+    [UI_MENU_NET_CANNOT] = "Не удалось подключиться: %s. Откройте вкладку «Сеть» в меню F1.",
+    [UI_MENU_NET_TRANSPORT] = "Сервис для игры онлайн",
+    [UI_MENU_NET_TRANSPORT_DESC] = "Служба для Online Play у радио в лагере. Основной способ игры по сети — "
+        "Steam, Epic нужен тем, кто не хочет использовать Steam. Автоматически выбирается установленная служба, "
+        "сначала Steam. Изменения действуют при следующем выборе Online Play.",
+    [UI_MENU_NET_LAN] = "Local Play",
+    [UI_MENU_NET_LAN_DESC] = "Игра в домашней сети: у радио в лагере выберите Local Play. Через интернет ничего не передаётся.",
+    [UI_MENU_NET_ADDR_AUTO] = "Сетевой адаптер выбирается автоматически.",
+    [UI_MENU_NET_ADDR_SET] = "Адрес сетевого адаптера задан параметром lan_addr.",
+    [UI_MENU_NET_STEAM] = "Steam Networking",
+    [UI_MENU_NET_LOBBY] = "Комната Steam",
+    [UI_MENU_NET_STEAM_QUESTION] = "Создать комнату или войти к другу в Steam? Сначала хозяин создаёт комнату. "
+        "Все игроки должны быть в списке его друзей в Steam.",
+    [UI_MENU_NET_LOBBY_DESC] = "«Спрашивать каждый раз» позволяет выбрать у радио, создать комнату или войти к другу. "
+        "При входе поиск и приём приглашений длятся 45 секунд. «Автоматически» ищет 12 секунд и, если комнаты нет, "
+        "создаёт её. Играйте только с теми, кому доверяете. Для повторного выбора удерживайте ZR в списке комнат.",
+    [UI_MENU_NET_INVITE] = "Создать по приглашению",
+    [UI_MENU_NET_FRIENDS] = "Создать для друзей",
+    [UI_MENU_NET_JOIN] = "Войти к другу",
+    [UI_MENU_NET_FRAMEWORK] = "Файл Steam SDK",
+    [UI_MENU_NET_FRAMEWORK_DESC] = "Вспомогательная программа для Steam уже есть в игре. Не хватает только "
+        STEAM_LIB_FILE " от Valve, его нужно добавить самостоятельно: возьмите файл из Steamworks SDK и "
+        "поместите в папку net/steam/ рядом с игрой. Инструкция лежит в этой папке.",
+    [UI_MENU_NET_INSTALLED] = "Установлено",
+    [UI_MENU_NET_PARTIAL] = "Не хватает файлов",
+    [UI_MENU_NET_NONE] = "Не установлено",
+    [UI_MENU_NET_LOADING] = "Загрузка %d%%",
+    [UI_MENU_NET_FAILED] = "Ошибка",
+    [UI_MENU_NET_CANCEL_HINT] = "Выберите строку ещё раз, чтобы отменить загрузку.",
+    [UI_MENU_NET_NEEDS_BRIDGE] = "Для Online Play нужен файл Steam SDK от Valve, см. ниже.",
+    [UI_MENU_NET_UNAVAILABLE] = "Выбран Steam Networking, но файла SDK нет. Добавьте его ниже или выберите "
+        "Автоматически.",
+    [UI_MENU_NET_UNKNOWN] = "Заданный тип подключения недоступен. Выберите поддерживаемый вариант.",
+    [UI_MENU_NET_MANUAL] = "Загрузить это здесь нельзя. Откройте папку и добавьте недостающий файл.",
+    [UI_MENU_NET_ASK] = "Установить мост Steam? Перед установкой загруженные файлы проверяются по контрольным "
+        "суммам SHA-256. Устанавливая мост, вы принимаете условия лицензии.",
+    [UI_MENU_NET_MANUAL_ASK] = "Для Steam нужен один файл от Valve: " STEAM_LIB_FILE " из Steamworks SDK "
+        "(" STEAM_LIB_SUBDIR "). Поместите его в папку net/steam/ рядом с игрой. Инструкция лежит в "
+        "папке. Загрузки не будет.",
+    [UI_MENU_NET_LICENCE] = "Прочитать лицензию",
+    [UI_MENU_NET_ACCEPT] = "Принять и установить",
+    [UI_MENU_NET_OPEN] = "Открыть папку",
+    [UI_MENU_NET_FOLDER] = "Открыть папку Steam",
+    [UI_MENU_NET_FOLDER_DESC] = "Открывает папку net/steam/ рядом с игрой. Туда нужно поместить " STEAM_LIB_FILE " "
+        "из Steamworks SDK. Используйте только проверенные файлы.",
+    [UI_MENU_NET_OVERRIDE] = "Используется вспомогательная программа из TOTK_STEAM_BRIDGE.",
+    [UI_MENU_NET_OVERRIDE_BAD] = "Вспомогательная программа из TOTK_STEAM_BRIDGE неверна или недоступна.",
+    [UI_MENU_NET_EOS] = "Epic Online Services",
+    [UI_MENU_NET_EOS_LOBBY] = "Комната Epic",
+    [UI_MENU_NET_EOS_LOBBY_DESC] = "При выборе Online Play у радио в лагере игра спросит, создать комнату или "
+        "войти по коду. Создатель получает код комнаты для трёх друзей. Учётная запись Epic не нужна. Играйте "
+        "только с людьми, которым доверяете."
+        " Чтобы закончить и выбрать заново, удерживайте ZR в списке комнат.",
+    [UI_MENU_NET_EOS_HOST] = "Создать комнату",
+    [UI_MENU_NET_EOS_JOIN] = "Войти по коду",
+    [UI_MENU_NET_EOS_FRAMEWORK] = "Epic SDK",
+    [UI_MENU_NET_EOS_FRAMEWORK_DESC] = "Только для групп, которые не хотят использовать Steam. Вашей группе "
+        "нужен собственный бесплатный продукт Epic, его значения указываются в net/eos/eos_config.ini. "
+        "Инструкция лежит в этой папке. Здесь после запроса загружается библиотека Epic. Перезапуск не нужен.",
+    [UI_MENU_NET_EOS_FOLDER] = "Открыть папку Epic",
+    [UI_MENU_NET_EOS_FOLDER_DESC] = "Открывает папку net/eos/ рядом с игрой. Там должны быть "
+        EOS_LIB_FILE " и eos_config.ini. Используйте только проверенные файлы.",
+    [UI_MENU_NET_EOS_ASK] = "Загрузить Epic Online Services SDK? Игра получит файл Epic "
+        EOS_LIB_FILE " (19 МБ) с GitHub и проверит его по контрольной сумме SHA-256. Устанавливая "
+        "его, вы принимаете лицензию Epic. Также нужен файл eos_config.ini со значениями собственного продукта "
+        "Epic вашей группы.",
+    [UI_MENU_NET_EOS_MANUAL_ASK] = "В папке net/eos/ рядом с игрой не хватает файла или он повреждён. Там должны "
+        "быть " EOS_LIB_FILE " и eos_config.ini со значениями собственного продукта Epic вашей группы. "
+        "Инструкция лежит в папке. Загрузки не будет.",
+    [UI_MENU_NET_EOS_COPY] = "Скопировать код комнаты",
+    [UI_MENU_NET_EOS_COPY_DESC] = "Ещё раз копирует код вашей открытой комнаты, чтобы отправить его друзьям.",
+    [UI_MENU_NET_EOS_PASTE] = "Вставить код комнаты",
+    [UI_MENU_NET_EOS_PASTE_DESC] = "Берёт код комнаты из 12 символов из буфера обмена. Сделайте это до "
+        "выбора Online Play. Код не сохраняется.",
+    [UI_MENU_NET_EOS_WAIT] = "Выберите Online Play у радио в лагере, чтобы получить код комнаты.",
+    [UI_MENU_NET_EOS_INVALID] = "В буфере обмена нет правильного кода комнаты из 12 символов.",
+    [UI_MENU_NET_EOS_UNAVAILABLE] = "Выбран Epic Online Services, но SDK не установлен. Установите его ниже или "
+        "выберите Автоматически.",
+    [UI_MENU_NET_EOS_OVERRIDE] = "Используется вспомогательная программа из TOTK_EOS_BRIDGE.",
+    [UI_MENU_NET_EOS_OVERRIDE_BAD] = "Вспомогательная программа из TOTK_EOS_BRIDGE неверна или недоступна.",
+    [UI_MENU_NET_EOS_EACH] = "Спрашивать каждый раз",
+    [UI_MENU_NET_EOS_QUESTION] = "Создайте комнату и получите код для друзей или введите код, который вам дал "
+        "друг.",
+    [UI_MENU_NET_EOS_ENTER] = "Введите код комнаты друга.",
+    [UI_MENU_NET_EOS_DELETE] = "Удалить",
+    [UI_MENU_NET_EOS_GO] = "Войти",
+    [UI_MENU_NET_EOS_CODE] = "Код комнаты: %s\nОтправьте его друзьям.",
+    [UI_MENU_NET_EOS_CODE_COPIED] = "Код комнаты: %s (скопирован)\nОтправьте его друзьям.",
+    [UI_MENU_NET_OPENED] = "Вы создали комнату.\nТеперь друзья могут войти через Online Play.",
+    [UI_MENU_NET_JOINED] = "Вы вошли в комнату друга.",
+    [UI_MENU_NET_RAID_WAIT] = "Ожидание загрузки остальных игроков. Пожалуйста, не закрывайте игру.",
+    [UI_MENU_NET_PLAYER_LEFT] = "Игрок вышел из игры.",
+    [UI_MENU_NET_PLAYER_LEFT_END] = "Игрок вышел из игры, поэтому сеанс завершён.\nЭто не проблема с соединением.",
+    [UI_MENU_NET_DIRECT_PASTE_HAVE] = "Готово приглашение из меню «Сеть».",
+    [UI_MENU_NET_DIRECT_PASTE_COPIED] = "Готово скопированное приглашение.",
+    [UI_MENU_NET_DIRECT] = "Прямое подключение",
+    [UI_MENU_NET_DIRECT_ABOUT] = "Напрямую к создателю комнаты, без посреднического сервера. Создатель "
+        "пробрасывает один порт UDP на роутере и отправляет каждому другу приглашение. Создатель и каждый друг "
+        "видят интернет-адрес друг друга, поэтому по возможности используйте Steam.",
+    [UI_MENU_NET_DIRECT_UNAVAILABLE] = "Выбрано «Прямое подключение», но его вспомогательной программы нет. "
+        "Распакуйте архив с игрой заново или выберите «Автоматически».",
+    [UI_MENU_NET_DIRECT_OVERRIDE] = "Используется вспомогательная программа из TOTK_DIRECT_BRIDGE.",
+    [UI_MENU_NET_DIRECT_OVERRIDE_BAD] = "Вспомогательная программа из TOTK_DIRECT_BRIDGE неверна или недоступна.",
+    [UI_MENU_NET_DIRECT_ROOM] = "Комната",
+    [UI_MENU_NET_DIRECT_ROOM_DESC] = "Что делает Online Play у радио в лагере при прямом подключении. "
+        "Спрашивать каждый раз: выбор на месте. Создать: открывает комнату для трёх друзей. Войти: подключает "
+        "к комнате по вставленному приглашению.",
+    [UI_MENU_NET_DIRECT_HOST] = "Создать",
+    [UI_MENU_NET_DIRECT_JOIN] = "Войти",
+    [UI_MENU_NET_DIRECT_PORT] = "Порт",
+    [UI_MENU_NET_DIRECT_PORT_DESC] = "Порт UDP вашей комнаты. Создатель пробрасывает его на роутере на этот "
+        "компьютер. Друзьям, которые подключаются, ничего настраивать не нужно. Изменение применится к следующей "
+        "комнате.",
+    [UI_MENU_NET_DIRECT_PORT_ENTER] = "Введите порт UDP, который роутер пробрасывает на этот компьютер.",
+    [UI_MENU_NET_DIRECT_PORT_BAD] = "Укажите число от 1024 до 65535, кроме 35000 и 49152.",
+    [UI_MENU_NET_DIRECT_ADDR] = "Интернет-адрес",
+    [UI_MENU_NET_DIRECT_ADDR_DESC] = "Нужен только создателю комнаты. Его показывает роутер, часто как WAN или "
+        "интернет-адрес. Игра сама его не узнаёт. Он хранится на этом компьютере в net/direct/ и попадает только "
+        "в ваши приглашения.",
+    [UI_MENU_NET_DIRECT_ADDR_NONE] = "Не задан",
+    [UI_MENU_NET_DIRECT_ADDR_HIDDEN] = "Задан (скрыт)",
+    [UI_MENU_NET_DIRECT_ADDR_ENTER] = "Введите ваш интернет-адрес (IPv4) или вставьте его.",
+    [UI_MENU_NET_DIRECT_ADDR_BAD] = "По этому адресу друзья не смогут подключиться.",
+    [UI_MENU_NET_DIRECT_ADDR_PRIVATE] = "Это не интернет-адрес, а адрес домашней сети или VPN. Он подходит "
+        "только для приглашений «Моя сеть».",
+    [UI_MENU_NET_DIRECT_ADDR_SHARED] = "Провайдер или VPN делит этот адрес между пользователями, поэтому из "
+        "интернета к вам не подключиться. Он подходит только для приглашений «Моя сеть».",
+    [UI_MENU_NET_DIRECT_ADDR_UNSAVED] = "Не удалось сохранить адрес в net/direct/. Он будет храниться, пока вы "
+        "не закроете игру.",
+    [UI_MENU_NET_DIRECT_ADDR_SHOW] = "Показать интернет-адрес",
+    [UI_MENU_NET_DIRECT_ADDR_SHOW_DESC] = "Показывает ваш адрес в строке выше на 10 секунд.",
+    [UI_MENU_NET_DIRECT_ADDR_PASTE] = "Вставить",
+    [UI_MENU_NET_DIRECT_ADDR_FORGET] = "Забыть",
+    [UI_MENU_NET_DIRECT_SAVE] = "Сохранить",
+    [UI_MENU_NET_DIRECT_CONFIRM] = "Спрашивать перед входом игрока",
+    [UI_MENU_NET_DIRECT_CONFIRM_DESC] = "Сверьте шесть цифр с другом, прежде чем впустить его. Приглашения для "
+        "отряда спрашивают всегда.",
+    [UI_MENU_NET_DIRECT_CONFIRM_ASK] = "Любой, у кого есть одноразовое приглашение, сможет войти раньше вашего "
+        "друга. Приглашения для отряда всё равно будут спрашивать о каждом игроке.",
+    [UI_MENU_NET_DIRECT_CONFIRM_OFF] = "Выключить",
+    [UI_MENU_NET_DIRECT_POPUP] = "Показывать запросы на вход поверх игры",
+    [UI_MENU_NET_DIRECT_POPUP_DESC] = "Отвечайте в лагере или выберите «Решить позже». Во время рейда откройте "
+        "«Сеть», чтобы ответить.",
+    [UI_MENU_NET_DIRECT_LATER] = "Решить позже",
+    [UI_MENU_NET_DIRECT_SQUAD] = "Одно приглашение для всего отряда",
+    [UI_MENU_NET_DIRECT_SQUAD_DESC] = "Новые приглашения принимают до трёх запросов, включая отказы. Сверяйте "
+        "каждый код. Приглашение перестаёт действовать через 10 минут или когда комната заполнится.",
+    [UI_MENU_NET_DIRECT_SQUAD_COPIED] = "Приглашение скопировано (до трёх друзей). Отправьте его лично и "
+        "сверяйте каждый код.",
+    [UI_MENU_NET_DIRECT_COPY_INTERNET] = "Скопировать приглашение: Интернет",
+    [UI_MENU_NET_DIRECT_COPY_INTERNET_DESC] = "Копирует новое приглашение. Отправьте его лично. Оно действует "
+        "10 минут.",
+    [UI_MENU_NET_DIRECT_COPY_HOME] = "Скопировать приглашение: Моя сеть",
+    [UI_MENU_NET_DIRECT_COPY_HOME_DESC] = "То же самое для друга в вашей домашней сети или в одном VPN. Через "
+        "интернет не работает.",
+    [UI_MENU_NET_DIRECT_NO_ROOM] = "Сначала откройте комнату через Online Play у радио в лагере.",
+    [UI_MENU_NET_DIRECT_NO_ADDR] = "Сначала укажите ваш интернет-адрес.",
+    [UI_MENU_NET_DIRECT_NO_HOME] = "На этом компьютере не найдена домашняя сеть.",
+    [UI_MENU_NET_DIRECT_INVITES_FULL] = "Комната заполнена или открыто слишком много приглашений. Дождитесь "
+        "места или создайте новую комнату.",
+    [UI_MENU_NET_DIRECT_PASTE] = "Вставить приглашение",
+    [UI_MENU_NET_DIRECT_PASTE_DESC] = "Берёт приглашение друга из буфера обмена. Оно хранится до использования "
+        "и не сохраняется на диск.",
+    [UI_MENU_NET_DIRECT_PASTE_READY] = "Готово",
+    [UI_MENU_NET_DIRECT_PASTE_BAD] = "В буфере обмена нет правильного приглашения.",
+    [UI_MENU_NET_DIRECT_PASTE_NONE] = "Приглашения ещё нет. Скопируйте то, что прислал друг, и выберите "
+        "«Вставить приглашение».",
+    [UI_MENU_NET_DIRECT_PLAYERS] = "Игроки в вашей комнате",
+    [UI_MENU_NET_DIRECT_PLAYER2] = "Игрок 2",
+    [UI_MENU_NET_DIRECT_PLAYER3] = "Игрок 3",
+    [UI_MENU_NET_DIRECT_PLAYER4] = "Игрок 4",
+    [UI_MENU_NET_DIRECT_REMOVE] = "Удалить",
+    [UI_MENU_NET_DIRECT_REMOVE_DESC] = "Удаляет этого игрока из комнаты. Чтобы вернуться, ему понадобится "
+        "новое приглашение.",
+    [UI_MENU_NET_DIRECT_KNOCK] = "Игрок хочет войти",
+    [UI_MENU_NET_DIRECT_KNOCK_CODE] = "Код %s. Впускайте игрока, только если друг назвал тот же код.",
+    [UI_MENU_NET_DIRECT_KNOCK_TOAST] = "Игрок хочет войти, код %s. Откройте меню, чтобы ответить.",
+    [UI_MENU_NET_DIRECT_LET_IN] = "Впустить",
+    [UI_MENU_NET_DIRECT_LET_IN_DESC] = "Игрок войдёт в вашу комнату. Сначала сверьте код с другом.",
+    [UI_MENU_NET_DIRECT_REFUSE] = "Отклонить",
+    [UI_MENU_NET_DIRECT_REFUSE_DESC] = "Игрок не войдёт. Это потратит один запрос.",
+    [UI_MENU_NET_DIRECT_IDLE] = "Комната не открыта.",
+    [UI_MENU_NET_DIRECT_OPEN] = "Ваша комната открыта, %d из 4 игроков.",
+    [UI_MENU_NET_DIRECT_NOBODY] = "Пока никто не присоединился.",
+    [UI_MENU_NET_DIRECT_JOINED] = "Вы в комнате друга, %d из 4 игроков.",
+    [UI_MENU_NET_DIRECT_CONNECTING] = "Поиск создателя комнаты...",
+    [UI_MENU_NET_DIRECT_WAITING] = "Ожидание, пока создатель впустит вас. Ваш код: %s. Назовите его создателю.",
+    [UI_MENU_NET_DIRECT_COPIED] = "Приглашение скопировано. Отправьте его в личный чат, оно впустит одного игрока.",
+    [UI_MENU_NET_DIRECT_NOT_COPIED] = "Не удалось скопировать приглашение. Скопируйте его на вкладке «Сеть» в "
+        "меню.",
+    [UI_MENU_NET_DIRECT_OPENED] = "Вы открыли комнату. Скопируйте приглашение на вкладке «Сеть» в меню.",
+    [UI_MENU_NET_DIRECT_CAME] = "Игрок присоединился.",
+    [UI_MENU_NET_DIRECT_LEFT] = "Игрок вышел.",
+    [UI_MENU_NET_DIRECT_OLD] = "Кто-то использовал устаревшее приглашение. Отправьте новое.",
+    [UI_MENU_NET_DIRECT_WARNING] = "При прямом подключении нет посреднического сервера. Друзья видят ваш "
+        "интернет-адрес, а вы видите их. Тот, кто знает его, может мешать вашему соединению даже позже. "
+        "По возможности используйте Steam.",
+    [UI_MENU_NET_DIRECT_CONTINUE] = "Продолжить",
+    [UI_MENU_NET_DIRECT_QUESTION] = "Создайте комнату и пригласите друзей или войдите по приглашению, которое "
+        "прислал друг.",
+    [UI_MENU_NET_DIRECT_JOIN_INVITE] = "Войти по приглашению",
+    [UI_MENU_NET_DIRECT_INVITE_REFUSED] = "Приглашение не создано: этот адрес или порт нельзя использовать. "
+        "Проверьте оба на вкладке «Сеть» в меню.",
 };
 
 static const char *const text_ko[UI_TEXT_COUNT] = {
@@ -1203,6 +1636,191 @@ static const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_OV_NO_UPSCALER] = "업스케일러 없음",
     [UI_MENU_OV_FMT_FSR] = "AMD FSR 1, 선명도 %d%%", [UI_MENU_OV_SCALE_NONE] = "없음 (1:1)",
     [UI_MENU_OV_SCALE_BILINEAR] = "바이리니어",
+    [UI_MENU_GAME_ERROR] = "게임 오류: %s",
+    [UI_MENU_NO_LOCAL_PLAY] = "로컬 플레이에는 본체의 무선 통신이 필요합니다.\n대신 가정 네트워크에서 LAN Play를 쓸 수 있습니다. L + R과 왼쪽 스틱을\n3초 동안 누른 다음 LAN Play를 선택하세요.",
+    // Network
+    [UI_MENU_TAB_NETWORK] = "네트워크",
+    [UI_MENU_NET_AUTO] = "자동",
+    [UI_MENU_NET_CANNOT] = "연결할 수 없습니다: %s. F1 메뉴의 네트워크 탭을 확인하세요.",
+    [UI_MENU_NET_TRANSPORT] = "온라인 플레이 서비스",
+    [UI_MENU_NET_TRANSPORT_DESC] = "캠프 무전기의 Online Play에 사용할 서비스입니다. 기본은 Steam이고, Epic은 Steam을 쓰지 않으려는 그룹을 위한 "
+        "것입니다. 자동은 설치된 서비스를 사용하며 Steam이 우선입니다. 변경 사항은 다음에 Online Play를 선택할 때 적용됩니다.",
+    [UI_MENU_NET_LAN] = "Local Play",
+    [UI_MENU_NET_LAN_DESC] = "같은 홈 네트워크에서 플레이합니다. 캠프의 무전기에서 Local Play를 선택하세요. 인터넷은 사용하지 않습니다.",
+    [UI_MENU_NET_ADDR_AUTO] = "네트워크 어댑터를 자동으로 선택합니다.",
+    [UI_MENU_NET_ADDR_SET] = "lan_addr로 네트워크 어댑터 주소를 지정했습니다.",
+    [UI_MENU_NET_STEAM] = "Steam Networking",
+    [UI_MENU_NET_LOBBY] = "Steam 방",
+    [UI_MENU_NET_STEAM_QUESTION] = "방을 만들까요, Steam 친구의 방에 참가할까요? 방장이 먼저 방을 만들어야 합니다. "
+        "모두 방장과 Steam 친구여야 합니다.",
+    [UI_MENU_NET_LOBBY_DESC] = "매번 묻기를 선택하면 무전기에서 방 만들기와 참가 중에 고를 수 있습니다. "
+        "참가 시 45초 동안 친구의 방을 찾고 초대도 받습니다. 자동은 12초 동안 검색한 뒤 방이 없으면 만듭니다. "
+        "신뢰하는 사람과만 플레이하세요. 다시 선택하려면 방 목록에서 ZR을 길게 누르세요.",
+    [UI_MENU_NET_INVITE] = "초대 전용 방 만들기",
+    [UI_MENU_NET_FRIENDS] = "친구용 방 만들기",
+    [UI_MENU_NET_JOIN] = "친구 방에 참가",
+    [UI_MENU_NET_FRAMEWORK] = "Steam SDK 파일",
+    [UI_MENU_NET_FRAMEWORK_DESC] = "Steam 도우미 프로그램은 게임에 포함되어 있습니다. Valve의 " STEAM_LIB_FILE "만 직접 추가하면 됩니다. "
+        "Steamworks SDK에서 가져와 게임 옆의 net/steam/ 폴더에 넣으세요. 안내 파일이 폴더 안에 있습니다.",
+    [UI_MENU_NET_INSTALLED] = "설치됨",
+    [UI_MENU_NET_PARTIAL] = "파일 부족",
+    [UI_MENU_NET_NONE] = "설치되지 않음",
+    [UI_MENU_NET_LOADING] = "다운로드 중 %d%%",
+    [UI_MENU_NET_FAILED] = "실패",
+    [UI_MENU_NET_CANCEL_HINT] = "항목을 다시 선택하면 다운로드를 취소합니다.",
+    [UI_MENU_NET_NEEDS_BRIDGE] = "Online Play를 사용하려면 Valve의 Steam SDK 파일이 필요합니다. 아래를 확인하세요.",
+    [UI_MENU_NET_UNAVAILABLE] = "Steam Networking을 선택했지만 SDK 파일이 없습니다. 아래에서 추가하거나 자동을 선택하세요.",
+    [UI_MENU_NET_UNKNOWN] = "설정된 연결 방식을 사용할 수 없습니다. 지원되는 방식을 선택하세요.",
+    [UI_MENU_NET_MANUAL] = "여기에서 다운로드할 수 없습니다. 폴더를 열고 빠진 파일을 넣으세요.",
+    [UI_MENU_NET_ASK] = "Steam 브리지를 설치할까요? 설치 전에 다운로드한 파일의 SHA-256 해시를 확인합니다. "
+        "설치하면 해당 라이선스에 동의하게 됩니다.",
+    [UI_MENU_NET_MANUAL_ASK] = "Steam에는 Valve의 파일 하나가 필요합니다. Steamworks SDK(" STEAM_LIB_SUBDIR ")의 "
+        STEAM_LIB_FILE KO_LIB_OBJ " 게임 옆의 net/steam/ 폴더에 넣으세요. 안내 파일이 폴더 안에 있습니다. 다운로드는 하지 않습니다.",
+    [UI_MENU_NET_LICENCE] = "라이선스 읽기",
+    [UI_MENU_NET_ACCEPT] = "동의하고 설치",
+    [UI_MENU_NET_OPEN] = "폴더 열기",
+    [UI_MENU_NET_FOLDER] = "Steam 폴더 열기",
+    [UI_MENU_NET_FOLDER_DESC] = "게임 옆의 net/steam/ 폴더를 엽니다. Steamworks SDK의 " STEAM_LIB_FILE KO_LIB_OBJ " 여기에 넣으세요. 신뢰할 수 있는 "
+        "파일만 사용하세요.",
+    [UI_MENU_NET_OVERRIDE] = "TOTK_STEAM_BRIDGE에 지정한 도우미 프로그램을 사용합니다.",
+    [UI_MENU_NET_OVERRIDE_BAD] = "TOTK_STEAM_BRIDGE에 지정한 도우미 프로그램이 잘못되었거나 사용할 수 없습니다.",
+    [UI_MENU_NET_EOS] = "Epic Online Services",
+    [UI_MENU_NET_EOS_LOBBY] = "Epic 방",
+    [UI_MENU_NET_EOS_LOBBY_DESC] = "캠프의 무전기에서 Online Play를 선택하면 방을 만들지, 코드로 참가할지 묻습니다. 방장은 친구 3명까지 초대할 수 있는 방 "
+        "코드를 받습니다. Epic 계정은 필요 없습니다. 신뢰하는 사람과만 플레이하세요."
+        " 끝내고 다시 선택하려면 방 목록에서 ZR을 길게 누르세요.",
+    [UI_MENU_NET_EOS_HOST] = "방 만들기",
+    [UI_MENU_NET_EOS_JOIN] = "코드로 참가",
+    [UI_MENU_NET_EOS_FRAMEWORK] = "Epic SDK",
+    [UI_MENU_NET_EOS_FRAMEWORK_DESC] = "Steam을 쓰지 않으려는 그룹만 사용하세요. 그룹이 직접 만든 무료 Epic 제품이 필요하며, 그 값을 "
+        "net/eos/eos_config.ini에 넣어야 합니다. 안내 파일이 폴더 안에 있습니다. 여기서는 확인 후 Epic 라이브러리를 다운로드합니다. 다시 시작할 필요가 없습니다.",
+    [UI_MENU_NET_EOS_FOLDER] = "Epic 폴더 열기",
+    [UI_MENU_NET_EOS_FOLDER_DESC] = "게임 옆의 net/eos/ 폴더를 엽니다. " EOS_LIB_FILE KO_LIB_AND " eos_config.ini가 있어야 합니다. "
+        "신뢰할 수 있는 파일만 사용하세요.",
+    [UI_MENU_NET_EOS_ASK] = "Epic Online Services SDK를 다운로드할까요? GitHub에서 Epic의 " EOS_LIB_FILE "(19MB)을 "
+        "받아 SHA-256 해시로 확인한 뒤 사용합니다. 설치하면 Epic의 라이선스에 동의하게 됩니다. 그룹의 Epic 제품 값이 담긴 eos_config.ini도 필요합니다.",
+    [UI_MENU_NET_EOS_MANUAL_ASK] = "게임 옆의 net/eos/ 폴더에 빠지거나 손상된 파일이 있습니다. " EOS_LIB_FILE KO_LIB_AND " 그룹의 Epic 제품 "
+        "값이 담긴 eos_config.ini가 있어야 합니다. 안내 파일이 폴더 안에 있습니다. 다운로드는 하지 않습니다.",
+    [UI_MENU_NET_EOS_COPY] = "방 코드 복사",
+    [UI_MENU_NET_EOS_COPY_DESC] = "친구에게 보낼 수 있도록 현재 방의 코드를 다시 복사합니다.",
+    [UI_MENU_NET_EOS_PASTE] = "방 코드 붙여넣기",
+    [UI_MENU_NET_EOS_PASTE_DESC] = "클립보드에서 12자리 방 코드를 가져옵니다. Online Play를 선택하기 전에 하세요. 코드는 저장되지 않습니다.",
+    [UI_MENU_NET_EOS_WAIT] = "캠프의 무전기에서 Online Play를 선택하면 방 코드를 받습니다.",
+    [UI_MENU_NET_EOS_INVALID] = "클립보드에 올바른 12자리 방 코드가 없습니다.",
+    [UI_MENU_NET_EOS_UNAVAILABLE] = "Epic Online Services를 선택했지만 SDK가 설치되지 않았습니다. 아래에서 설치하거나 자동을 선택하세요.",
+    [UI_MENU_NET_EOS_OVERRIDE] = "TOTK_EOS_BRIDGE에 지정한 도우미 프로그램을 사용합니다.",
+    [UI_MENU_NET_EOS_OVERRIDE_BAD] = "TOTK_EOS_BRIDGE에 지정한 도우미 프로그램이 잘못되었거나 사용할 수 없습니다.",
+    [UI_MENU_NET_EOS_EACH] = "매번 묻기",
+    [UI_MENU_NET_EOS_QUESTION] = "방을 만들어 친구에게 줄 코드를 받거나, 친구가 준 코드를 입력하세요.",
+    [UI_MENU_NET_EOS_ENTER] = "친구의 방 코드를 입력하세요.",
+    [UI_MENU_NET_EOS_DELETE] = "지우기",
+    [UI_MENU_NET_EOS_GO] = "참가",
+    [UI_MENU_NET_EOS_CODE] = "방 코드: %s\n친구에게 보내세요.",
+    [UI_MENU_NET_EOS_CODE_COPIED] = "방 코드: %s (복사됨)\n친구에게 보내세요.",
+    [UI_MENU_NET_OPENED] = "방을 만들었습니다.\n이제 친구가 Online Play로 참가할 수 있습니다.",
+    [UI_MENU_NET_JOINED] = "친구의 방에 참가했습니다.",
+    [UI_MENU_NET_RAID_WAIT] = "다른 플레이어가 로딩을 마칠 때까지 기다리는 중입니다. 게임을 열어 두세요.",
+    [UI_MENU_NET_PLAYER_LEFT] = "플레이어가 게임을 나갔습니다.",
+    [UI_MENU_NET_PLAYER_LEFT_END] = "플레이어가 게임을 나가서 세션이 끝났습니다.\n연결 문제가 아닙니다.",
+    [UI_MENU_NET_DIRECT_PASTE_HAVE] = "네트워크 메뉴에 붙여넣은 초대를 사용할 수 있습니다.",
+    [UI_MENU_NET_DIRECT_PASTE_COPIED] = "복사한 초대를 사용할 수 있습니다.",
+    [UI_MENU_NET_DIRECT] = "직접 연결",
+    [UI_MENU_NET_DIRECT_ABOUT] = "중간 서버 없이 방장에게 바로 연결합니다. 방장이 공유기에서 UDP 포트 하나를 열고 "
+        "친구에게 초대를 보냅니다. 방장과 친구가 서로의 인터넷 주소를 볼 수 있으므로 가능하면 Steam을 사용하세요.",
+    [UI_MENU_NET_DIRECT_UNAVAILABLE] = "직접 연결을 선택했지만 도우미 프로그램이 없습니다. 게임 패키지를 다시 풀거나 "
+        "자동을 선택하세요.",
+    [UI_MENU_NET_DIRECT_OVERRIDE] = "TOTK_DIRECT_BRIDGE에 지정한 도우미 프로그램을 사용합니다.",
+    [UI_MENU_NET_DIRECT_OVERRIDE_BAD] = "TOTK_DIRECT_BRIDGE에 지정한 도우미 프로그램이 잘못되었거나 사용할 수 없습니다.",
+    [UI_MENU_NET_DIRECT_ROOM] = "방",
+    [UI_MENU_NET_DIRECT_ROOM_DESC] = "직접 연결을 사용할 때 캠프 무전기의 Online Play 동작입니다. 매번 묻기: 그 자리에서 "
+        "선택합니다. 방 만들기: 친구 3명까지 들어올 수 있는 방을 엽니다. 참가: 붙여넣은 초대의 방에 들어갑니다.",
+    [UI_MENU_NET_DIRECT_HOST] = "방 만들기",
+    [UI_MENU_NET_DIRECT_JOIN] = "참가",
+    [UI_MENU_NET_DIRECT_PORT] = "포트",
+    [UI_MENU_NET_DIRECT_PORT_DESC] = "방의 UDP 포트입니다. 방장은 공유기에서 이 컴퓨터로 포트를 전달해야 합니다. "
+        "참가하는 친구는 설정할 필요가 없습니다. 변경 사항은 다음 방부터 적용됩니다.",
+    [UI_MENU_NET_DIRECT_PORT_ENTER] = "공유기에서 이 컴퓨터로 전달하는 UDP 포트를 입력하세요.",
+    [UI_MENU_NET_DIRECT_PORT_BAD] = "35000과 49152를 제외한 1024부터 65535 사이의 숫자를 사용하세요.",
+    [UI_MENU_NET_DIRECT_ADDR] = "인터넷 주소",
+    [UI_MENU_NET_DIRECT_ADDR_DESC] = "방장만 필요합니다. 공유기에서 보통 WAN 또는 인터넷 주소로 표시됩니다. 게임이 "
+        "자동으로 찾지 않습니다. 이 컴퓨터의 net/direct/ 폴더에만 보관되며 초대장에만 들어갑니다.",
+    [UI_MENU_NET_DIRECT_ADDR_NONE] = "설정되지 않음",
+    [UI_MENU_NET_DIRECT_ADDR_HIDDEN] = "설정됨(숨김)",
+    [UI_MENU_NET_DIRECT_ADDR_ENTER] = "인터넷 주소(IPv4)를 입력하거나 붙여넣으세요.",
+    [UI_MENU_NET_DIRECT_ADDR_BAD] = "친구가 연결할 수 있는 주소가 아닙니다.",
+    [UI_MENU_NET_DIRECT_ADDR_PRIVATE] = "인터넷 주소가 아니라 홈 네트워크나 VPN 주소입니다. 홈 네트워크 초대에만 "
+        "사용할 수 있습니다.",
+    [UI_MENU_NET_DIRECT_ADDR_SHARED] = "통신사나 VPN이 공유하는 주소라서 인터넷으로 연결할 수 없습니다. 홈 네트워크 "
+        "초대에만 사용할 수 있습니다.",
+    [UI_MENU_NET_DIRECT_ADDR_UNSAVED] = "주소를 net/direct/에 저장하지 못했습니다. 게임을 닫을 때까지만 유지됩니다.",
+    [UI_MENU_NET_DIRECT_ADDR_SHOW] = "인터넷 주소 보기",
+    [UI_MENU_NET_DIRECT_ADDR_SHOW_DESC] = "위 줄에 주소를 10초 동안 표시합니다.",
+    [UI_MENU_NET_DIRECT_ADDR_PASTE] = "붙여넣기",
+    [UI_MENU_NET_DIRECT_ADDR_FORGET] = "지우기",
+    [UI_MENU_NET_DIRECT_SAVE] = "저장",
+    [UI_MENU_NET_DIRECT_CONFIRM] = "입장 전에 묻기",
+    [UI_MENU_NET_DIRECT_CONFIRM_DESC] = "입장을 수락하기 전에 친구와 여섯 자리 코드를 확인하세요. 분대 초대는 항상 "
+        "묻습니다.",
+    [UI_MENU_NET_DIRECT_CONFIRM_ASK] = "1회용 초대를 가진 사람이 친구보다 먼저 들어올 수 있습니다. 분대 초대는 여전히 "
+        "플레이어마다 묻습니다.",
+    [UI_MENU_NET_DIRECT_CONFIRM_OFF] = "끄기",
+    [UI_MENU_NET_DIRECT_POPUP] = "게임 위에 참가 요청 표시",
+    [UI_MENU_NET_DIRECT_POPUP_DESC] = "캠프에서 바로 답하거나 나중에 결정을 선택하세요. 레이드 중에는 네트워크 탭을 "
+        "열어 답하세요.",
+    [UI_MENU_NET_DIRECT_LATER] = "나중에 결정",
+    [UI_MENU_NET_DIRECT_SQUAD] = "분대용 단일 초대",
+    [UI_MENU_NET_DIRECT_SQUAD_DESC] = "새 초대는 거절을 포함해 세 번의 요청을 허용합니다. 각 코드를 확인하세요. "
+        "초대는 10분 뒤 또는 방이 가득 차면 만료됩니다.",
+    [UI_MENU_NET_DIRECT_SQUAD_COPIED] = "친구 3명까지 쓸 수 있는 초대를 복사했습니다. 비공개로 보내고 각 코드를 "
+        "확인하세요.",
+    [UI_MENU_NET_DIRECT_COPY_INTERNET] = "초대 복사: 인터넷",
+    [UI_MENU_NET_DIRECT_COPY_INTERNET_DESC] = "새 초대를 복사합니다. 비공개로 보내세요. 10분 뒤 만료됩니다.",
+    [UI_MENU_NET_DIRECT_COPY_HOME] = "초대 복사: 홈 네트워크",
+    [UI_MENU_NET_DIRECT_COPY_HOME_DESC] = "같은 홈 네트워크나 같은 VPN의 친구용 초대입니다. 인터넷에서는 작동하지 "
+        "않습니다.",
+    [UI_MENU_NET_DIRECT_NO_ROOM] = "먼저 캠프 무전기의 Online Play로 방을 여세요.",
+    [UI_MENU_NET_DIRECT_NO_ADDR] = "먼저 인터넷 주소를 설정하세요.",
+    [UI_MENU_NET_DIRECT_NO_HOME] = "이 컴퓨터에서 홈 네트워크를 찾지 못했습니다.",
+    [UI_MENU_NET_DIRECT_INVITES_FULL] = "방이 가득 찼거나 열린 초대가 너무 많습니다. 자리가 날 때까지 기다리거나 "
+        "새 방을 여세요.",
+    [UI_MENU_NET_DIRECT_PASTE] = "초대 붙여넣기",
+    [UI_MENU_NET_DIRECT_PASTE_DESC] = "클립보드에서 친구의 초대를 가져옵니다. 사용할 때까지만 유지되며 저장되지 "
+        "않습니다.",
+    [UI_MENU_NET_DIRECT_PASTE_READY] = "준비됨",
+    [UI_MENU_NET_DIRECT_PASTE_BAD] = "클립보드에 올바른 초대가 없습니다.",
+    [UI_MENU_NET_DIRECT_PASTE_NONE] = "아직 초대가 없습니다. 친구가 보낸 초대를 복사한 뒤 초대 붙여넣기를 선택하세요.",
+    [UI_MENU_NET_DIRECT_PLAYERS] = "방 안의 플레이어",
+    [UI_MENU_NET_DIRECT_PLAYER2] = "플레이어 2",
+    [UI_MENU_NET_DIRECT_PLAYER3] = "플레이어 3",
+    [UI_MENU_NET_DIRECT_PLAYER4] = "플레이어 4",
+    [UI_MENU_NET_DIRECT_REMOVE] = "내보내기",
+    [UI_MENU_NET_DIRECT_REMOVE_DESC] = "이 플레이어를 방에서 내보냅니다. 다시 들어오려면 새 초대가 필요합니다.",
+    [UI_MENU_NET_DIRECT_KNOCK] = "플레이어가 참가하려 합니다",
+    [UI_MENU_NET_DIRECT_KNOCK_CODE] = "코드 %s. 친구가 같은 코드를 알려줄 때만 수락하세요.",
+    [UI_MENU_NET_DIRECT_KNOCK_TOAST] = "플레이어가 참가하려 합니다(코드 %s). 메뉴를 열어 답하세요.",
+    [UI_MENU_NET_DIRECT_LET_IN] = "수락",
+    [UI_MENU_NET_DIRECT_LET_IN_DESC] = "플레이어가 방에 들어옵니다. 먼저 친구와 코드를 확인하세요.",
+    [UI_MENU_NET_DIRECT_REFUSE] = "거절",
+    [UI_MENU_NET_DIRECT_REFUSE_DESC] = "플레이어가 들어오지 못합니다. 요청 횟수 1회가 사용됩니다.",
+    [UI_MENU_NET_DIRECT_IDLE] = "열린 방이 없습니다.",
+    [UI_MENU_NET_DIRECT_OPEN] = "방이 열려 있습니다(4명 중 %d명).",
+    [UI_MENU_NET_DIRECT_NOBODY] = "아직 아무도 오지 않았습니다.",
+    [UI_MENU_NET_DIRECT_JOINED] = "친구의 방에 있습니다(4명 중 %d명).",
+    [UI_MENU_NET_DIRECT_CONNECTING] = "방장을 찾는 중...",
+    [UI_MENU_NET_DIRECT_WAITING] = "방장이 수락하기를 기다리는 중입니다. 내 코드: %s. 방장에게 알려주세요.",
+    [UI_MENU_NET_DIRECT_COPIED] = "초대를 복사했습니다. 비공개 채팅으로 보내세요. 플레이어 1명이 들어올 수 있습니다.",
+    [UI_MENU_NET_DIRECT_NOT_COPIED] = "초대를 복사하지 못했습니다. 메뉴의 네트워크 탭에서 복사하세요.",
+    [UI_MENU_NET_DIRECT_OPENED] = "방을 열었습니다. 메뉴의 네트워크 탭에서 초대를 복사하세요.",
+    [UI_MENU_NET_DIRECT_CAME] = "플레이어가 참가했습니다.",
+    [UI_MENU_NET_DIRECT_LEFT] = "플레이어가 나갔습니다.",
+    [UI_MENU_NET_DIRECT_OLD] = "더 이상 유효하지 않은 초대를 사용한 사람이 있습니다. 새 초대를 보내세요.",
+    [UI_MENU_NET_DIRECT_WARNING] = "직접 연결은 중간 서버가 없습니다. 친구가 내 인터넷 주소를 볼 수 있고 나도 친구의 "
+        "주소를 볼 수 있습니다. 주소를 아는 사람은 나중에라도 연결을 방해할 수 있습니다. 가능하면 Steam을 사용하세요.",
+    [UI_MENU_NET_DIRECT_CONTINUE] = "계속",
+    [UI_MENU_NET_DIRECT_QUESTION] = "방을 만들어 친구를 초대하거나, 친구가 보낸 초대로 참가하세요.",
+    [UI_MENU_NET_DIRECT_JOIN_INVITE] = "초대로 참가",
+    [UI_MENU_NET_DIRECT_INVITE_REFUSED] = "초대를 만들지 못했습니다. 주소나 포트를 사용할 수 없습니다. 메뉴의 네트워크 "
+        "탭에서 둘 다 확인하세요.",
 };
 
 static const char *const text_fr[UI_TEXT_COUNT] = {

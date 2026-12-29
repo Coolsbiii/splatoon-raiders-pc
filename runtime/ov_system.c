@@ -26,6 +26,8 @@
 #include "host.h"
 #include "ov.h"
 #include "platform/platform.h"
+#include "ui/menu_toast.h"
+#include "ui_text.h"
 
 #define ACCOUNT_R_INVALID 0x7c67u          // MacNativeGames' result for an unknown user handle or uid
 #define ACCOUNT_R_REGISTRATION_REQUIRED 0x1907cu
@@ -125,19 +127,9 @@ static void ov_desired_language(Cpu *c) {
 
 static void ov_oe_initialize(Cpu *c) { (void)c; rt_log("oe: application environment: a local host process"); }
 
-static void ov_nifm_initialize(Cpu *c) {
-    (void)c;
-    rt_log("nifm: offline host; network requests are unavailable");
-}
-
-static void ov_nifm_submit(Cpu *c) {
-    (void)c;
-    rt_log("nifm: network request refused (offline host)");
-}
-
-static void ov_nifm_unavailable(Cpu *c) {
-    // No request is accepted and no system network applet can resolve an error on this host.
-    ret_x(c, 0);
+// void GenerateCryptographicallyRandomBytes(void *out, size_t n): the SDK asks the csrng service, a session's key first
+static void ov_crypto_random(Cpu *c) {
+    if (!plat_random(arg_p(c, 0), arg_x(c, 1))) rt_fatal("crypto: no random bytes from the system");
 }
 
 static void ov_bcat_initialize(Cpu *c) {
@@ -325,12 +317,32 @@ static void ov_ngc_mask(Cpu *c) {
     ret_x(c, 0);
 }
 
-// void err::ShowError(Result): the game's error dialog, logged
+// The console's error window, a system applet that this host does not have: a line in the log and one on the screen. The
+// game goes on as it does when the player closes the window.
+static void show_error(Cpu *c, uint32_t category, uint32_t number) {
+    char lr[96], code[24], text[256];
+    snprintf(code, sizeof code, "%04u-%04u", category, number);
+    rt_log("err: game error dialog %s from %s", code, caller(c, lr, sizeof lr));
+    snprintf(text, sizeof text, menu_text(UI_MENU_GAME_ERROR), code);
+    if (category == 2318 && lan_error_is_left()) {   // 2318: Pia, the session's network library
+        rt_log("err: shown as a player who left");
+        menu_toast_for(menu_text(UI_MENU_NET_PLAYER_LEFT_END), 9000);
+        return;
+    }
+    menu_toast_for(category == 2203 ? menu_text(UI_MENU_NO_LOCAL_PLAY) : text, category == 2203 ? 9000 : 5000);   // 2203: ldn
+}
+
+// void err::ShowError(Result)
 static void ov_show_error(Cpu *c) {
     uint32_t r = (uint32_t)arg_x(c, 0);
-    char lr[96];
-    rt_log("err: game error dialog %04u-%04u (result %#x) from %s", 2000 + (r & 0x1ff), (r >> 9) & 0x1fff, r,
-           caller(c, lr, sizeof lr));
+    show_error(c, 2000 + (r & 0x1ff), r >> 9 & 0x1fff);
+}
+
+// void err::ShowError(const ErrorResultVariant &): a word that is 1 for a Result and 2 for an ErrorCode, then that
+static void ov_show_error_variant(Cpu *c) {
+    const uint32_t *v = arg_p(c, 0);
+    if (v[0] == 2) show_error(c, v[1], v[2]);
+    else if (v[0] == 1) show_error(c, 2000 + (v[1] & 0x1ff), v[1] >> 9 & 0x1fff);
 }
 
 // ==== SDK-internal initialisation (services.c)
@@ -1136,10 +1148,7 @@ HOST_OVERRIDE("_ZN2nn2oe17FinishStartupLogoEv", ov_finish_logo);
 HOST_OVERRIDE("_ZN2nn2oe25TryPopNotificationMessageEPj", ov_try_pop);
 HOST_OVERRIDE("_ZN2nn2oe22PopNotificationMessageEv", ov_pop);
 HOST_OVERRIDE("_ZN2nn5prepo10PlayReport4SaveEv", ov_report_save);
-HOST_OVERRIDE("_ZN2nn4nifm10InitializeEv", ov_nifm_initialize);
-HOST_OVERRIDE("_ZN2nn4nifm27SubmitNetworkRequestAndWaitEv", ov_nifm_submit);
-HOST_OVERRIDE("_ZN2nn4nifm18IsNetworkAvailableEv", ov_nifm_unavailable);
-HOST_OVERRIDE("_ZN2nn4nifm31HandleNetworkRequestErrorResultEv", ov_nifm_unavailable);
+HOST_OVERRIDE("_ZN2nn6crypto36GenerateCryptographicallyRandomBytesEPvm", ov_crypto_random);
 HOST_OVERRIDE("_ZN2nn4bcat10InitializeEv", ov_bcat_initialize);
 HOST_OVERRIDE("_ZN2nn4bcat25MountDeliveryCacheStorageEv", ov_bcat_mount);
 HOST_OVERRIDE("_ZN2nn10streamplay21GetRequiredMemorySizeENS0_14StreamPlayTypeENS0_13StreamingModeEi", ov_streamplay_memory);
@@ -1149,6 +1158,7 @@ HOST_OVERRIDE("_ZN2nn5prepo27AddInternetConnectionStatusEPNS0_10PlayReportEPKcS4
 // Splatoon Raiders imports these too. Without a device the game never holds a handle, but a call that reached the guest
 // SDK would open the nfp:user service, which the host does not provide (a fatal), so each answers "no device".
 HOST_OVERRIDE("_ZN2nn3err9ShowErrorENS_6ResultE", ov_show_error);
+HOST_OVERRIDE("_ZN2nn3err9ShowErrorERKNS0_18ErrorResultVariantE", ov_show_error_variant);
 HOST_OVERRIDE("_ZN2nn3ngc15ProfanityFilter10InitializeEPvm", ov_ngc_initialize);
 HOST_OVERRIDE("_ZN2nn3ngc15ProfanityFilter10InitializeEPvmb", ov_ngc_initialize);
 HOST_OVERRIDE("_ZN2nn3ngc15ProfanityFilter8FinalizeEv", ov_result_ok);

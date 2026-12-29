@@ -30,6 +30,7 @@ EXTRA_TOOLS = ['requirements-installer.txt', 'fetch_refs.sh']
 LICENSES = {'runtime/shaders/ffx/LICENSE.txt': 'FidelityFX-FSR-LICENSE.txt',
             'runtime/third_party/FidelityFX/LICENSE.txt': 'FidelityFX-SDK-LICENSE.txt',
             'runtime/third_party/imgui/LICENSE.txt': 'imgui-LICENSE.txt',
+            'runtime/third_party/monocypher/LICENCE.md': 'Monocypher-LICENCE.md',
             'runtime/ui/fonts/LICENSE-Roboto.txt': 'Roboto-LICENSE.txt',
             'tools/xlate/LICENSE': 'totk_xlate-LICENSE.txt'}
 

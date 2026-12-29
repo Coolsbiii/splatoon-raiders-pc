@@ -1,0 +1,89 @@
+Online Play over Direct Connection (port forwarding)
+====================================================
+
+Use Steam first if you can (see net/steam). Steam hides your IP address and needs no router setup.
+
+Direct connection has no server in between: your friends connect straight to the host's PC. Your friends can see the
+host's IP address, and the host can see every friend's IP address. Someone who knows your IP address can disturb your
+internet connection, even after you stop playing. Only play with people you trust. The connection keeps strangers out,
+but the game itself reads whatever admitted players send, and it was made for a console, not for a PC.
+
+Everything you need is already in this folder (spr-direct-bridge.exe on Windows, spr-direct-bridge on Linux). No extra
+download is needed.
+
+
+For the host
+------------
+
+1. Check whether your internet line has its own public IPv4 address.
+   - Turn off any VPN on this PC before comparing addresses, and keep it off while hosting over the internet.
+   - Open your router's admin page and find its WAN (Internet) IPv4 address.
+   - Open a "what is my IP" page in your browser and compare the two addresses.
+   - If the two addresses do not match, or your router's WAN address starts with 100.64. to 100.127., 10., 192.168.,
+     or 172.16. to 172.31., either your internet provider shares one IPv4 address between customers (CGNAT), or there
+     is a second router in the house (for example, an ISP modem/router in front of your own router).
+   - With CGNAT, you cannot host over direct IPv4 on that line; use Steam or let another friend host. With a second
+     router in the house, forward the UDP port on the outer router to the inner router too (or put the outer box in
+     bridge mode).
+
+2. Give this PC a fixed local address in your router.
+   - In your router's DHCP or LAN settings, reserve a fixed local IPv4 address (for example 192.168.1.50) for this PC.
+   - Without a fixed local address, your PC may get a different address after a restart and the port forward will stop
+     working.
+
+3. Forward one UDP port in your router.
+   - Add a port-forwarding rule for UDP port 28472 (UDP only, not TCP) pointing to this PC's fixed local address and
+     port 28472.
+   - If you change "Port" in F1 > Network, forward that UDP port instead.
+
+4. Allow the connection in Windows Firewall (Windows).
+   - Never turn Windows Firewall off.
+   - The first time you host, Windows Firewall may ask whether spr-direct-bridge may communicate on your network.
+     Tick the network type in use (Private or Public) and choose Allow. Choosing Allow needs administrator rights.
+   - On a network marked as Public, Windows may also block the program without asking.
+   - Note that clicking Allow opens spr-direct-bridge more widely (all ports for that program on that network type)
+     than adding a manual rule for this one UDP port.
+   - If you clicked Cancel, closed the prompt, or Windows blocked it without asking, Windows creates hidden block
+     rules and will not ask again. To fix that, or to allow only the one UDP port:
+       a. Open "Windows Defender Firewall with Advanced Security" from the Start menu (needs administrator rights).
+       b. Click "Inbound Rules", find every entry for "spr-direct-bridge", and delete any red block rules.
+       c. Create a new Inbound Rule: Rule Type = Program -> browse to net\direct\spr-direct-bridge.exe in your game
+          folder -> Allow the connection -> tick the network type in use. Then open the rule's Properties -> Protocols
+          and Ports -> set Protocol type to UDP and Local port to Specific Ports: 28472.
+     This allows traffic only for this program on this one UDP port.
+
+5. Enter your internet address and host in the game.
+   - In F1 > Network, set "Online Play uses" to Direct connection.
+   - Open "Internet address" in F1 > Network and enter your public IPv4 address (the WAN/Internet address your router
+     shows). The game does not look it up for you; it stays on this PC in net/direct/ and is only put into your
+     invitations.
+   - Go to the radio in camp and choose Online Play (then "Host a room" if "Room" is set to Ask each time).
+   - The first Internet invitation is copied when you host with a public address. Send it privately. By default it
+     lets one friend in and expires after 10 minutes. In F1 > Network you can copy more invitations.
+       - "Copy invitation for: Internet" — for friends outside your home, using the Internet address you entered.
+       - "Copy invitation for: My home" — for a friend on your own home network or in the same VPN (does not work
+         over the internet, and needs no router port forward).
+   - With "One invitation for the squad" on, the same invitation lets up to three friends in. It ends when the room is
+     full or after 10 minutes. Each request uses one place on the invitation, even if refused. You always get a
+     question for each request. Anyone with the invitation can use up all three requests, so share it only with
+     your squad and make a new one if needed.
+   - With "Ask before letting somebody in" on (the default), a friend's knock shows a six-digit code: as a question over
+     the game while you are in camp, during a raid as a message, and always in F1 > Network. Check that your friend sees
+     the same six digits, then choose "Let in" or "Refuse". You have one minute. B, F1 or "Decide later" leaves
+     the request in Network. Turn off "Show join requests over the game" to get only the message.
+
+6. Clean up afterwards.
+   - When you are done hosting, remove or disable the UDP 28472 port-forwarding rule in your router.
+
+
+For friends joining
+-------------------
+
+You do not need to change your router or forward any port.
+
+1. In F1 > Network, set "Online Play uses" to Direct connection.
+2. Copy the invitation your host sent you, go to the radio in camp, choose Online Play and "Join with an invitation".
+   The game picks up the copied invitation. Choose "Join". You can also paste it first in F1 > Network.
+3. Read out or compare the six-digit code with the host and wait to be let in.
+4. Once you are in the room, one player creates a match with Y and the others join it (X refreshes the list). Hold ZR
+   in the room list to leave.

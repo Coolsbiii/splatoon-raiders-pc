@@ -22,6 +22,7 @@
 #include "fs.h"
 #include "gfx.h"
 #include "gfx_wsys.h"
+#include "host.h"
 #include "input.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
@@ -86,6 +87,7 @@ void gfx_exit_release(void) {
 // and vk_present_drain waits for that thread. So the exit runs on its own thread and gfx_window_closed returns at once.
 static void exit_main(void *arg) {
     (void)arg;
+    lan_say_leaving();
     fs_save_flush();
     gfx_backend()->save();
     prof_write();   // plat_exit runs no atexit handlers
