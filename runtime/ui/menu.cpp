@@ -55,6 +55,7 @@ int frame_step_realtime(void);
 int rt_patch_set(const char *name);
 int raiders_scene_full(void);   // host.h
 int raiders_3d_live(void);
+int vk_dlss_available(void);
 int ov_amiibo_dir(char *buf, size_t n);
 extern const int rt_game_version;
 extern const char rt_game_target[];   // build target: dkb100, dkb458752 or a TotK one
@@ -860,15 +861,17 @@ static void tab_screen(float scale) {
         }
         add("game", UI_MENU_RAIDERS_3D_GAME), add("full", UI_MENU_RAIDERS_3D_FULL);
         opt_choice_list("TOTK_RAIDERS_3D", UI_MENU_RAIDERS_3D, mode, mode_name, n, UI_MENU_RAIDERS_3D_DESC, -1,
-                        !strcmp(now, "full") == !raiders_scene_full() ? menu_text(UI_MENU_AFTER_RESTART) : nullptr);
+                        !strcmp(now, "full") && !raiders_scene_full() ? menu_text(UI_MENU_AFTER_RESTART) : nullptr);
         // resolution.c raiders_wide_init: a wide output in the game's own resolution table, the cameras widened
         static const char *const wide_vals[] = {"off", "21:9", "3440x1440", "3840x1600", "3840x1620", "32:9", "3840x1080"};
         const char *wide_names[] = {menu_text(UI_MENU_OFF), "21:9 (2560 x 1080)", "21:9 (3440 x 1440)",
                                     "21:9 (3840 x 1600)", "21:9 (3840 x 1620)", "32:9 (3072 x 864)", "32:9 (3840 x 1080)"};
         opt_choice_list("TOTK_RAIDERS_WIDE", UI_MENU_RAIDERS_WIDE, wide_vals, wide_names, 7, UI_MENU_RAIDERS_WIDE_DESC);
     }
-    static const UiTextId up[] = {UI_MENU_UPSCALER_FSR, UI_MENU_UPSCALER_BILINEAR};
-    opt_choice("TOTK_UPSCALER", UI_MENU_UPSCALER, up, 2, UI_MENU_UPSCALER_DESC);
+    // FSR 3.1 and DLSS enlarge Raiders' 3D (vk_dlss.c); DLSS only where it can run
+    static const UiTextId up[] = {UI_MENU_UPSCALER_FSR, UI_MENU_UPSCALER_BILINEAR, UI_MENU_UPSCALER_FSR3, UI_MENU_UPSCALER_DLSS};
+    opt_choice("TOTK_UPSCALER", raiders() ? UI_MENU_UPSCALER_3D : UI_MENU_UPSCALER, up,
+               !raiders() ? 2 : vk_dlss_available() ? 4 : 3, raiders() ? UI_MENU_UPSCALER_3D_DESC : UI_MENU_UPSCALER_DESC);
     opt_slider("TOTK_SHARPNESS", UI_MENU_SHARPNESS, 0, 100, UI_MENU_SHARPNESS_DESC, 5, "%.0f %%");
     static const UiTextId smaa[] = {UI_MENU_OFF, UI_MENU_SMAA_LOW, UI_MENU_SMAA_MEDIUM, UI_MENU_SMAA_HIGH};
     opt_choice("TOTK_SMAA", UI_MENU_SMAA, smaa, 4, UI_MENU_SMAA_DESC);

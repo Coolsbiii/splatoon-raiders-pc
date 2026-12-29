@@ -347,11 +347,15 @@ def other_os(name):
     return stem.endswith('_win') or name in ('win32.c', 'totk.rc', 'darwin.c')
 
 
+FFX = Path('third_party/FidelityFX')   # below runtime/: AMD's FidelityFX SDK, the FSR 3.1 upscaler's part (its README.md)
+
+
 def runtime_sources(skip=()):
-    """Every runtime/*.c, *.cpp, platform/*.c, *.rc, the in-game menu (ui/*.cpp) and Dear ImGui of this OS except the
-    names in skip, so a task adds a file without editing this script."""
+    """Every runtime/*.c, *.cpp, platform/*.c, *.rc, the in-game menu (ui/*.cpp), Dear ImGui and the FidelityFX SDK's
+    sources of this OS except the names in skip, so a task adds a file without editing this script."""
     pats = ('*.c', '*.cpp', 'platform/*.c', '*.rc', 'ui/*.cpp', 'third_party/imgui/*.cpp',
-            'third_party/imgui/backends/*.cpp')
+            'third_party/imgui/backends/*.cpp', f'{FFX.as_posix()}/sdk/src/shared/*.cpp',
+            f'{FFX.as_posix()}/sdk/src/backends/vk/*.cpp', f'{FFX.as_posix()}/sdk/src/components/*/*.cpp')
     return sorted(p for pat in pats for p in RUNTIME.glob(pat) if p.name not in skip and not other_os(p.name))
 
 
@@ -423,6 +427,7 @@ def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=False, runtime_lib=
     vma = f'{cmd_path(DEPS / "include")} -I {cmd_path(DEPS / "include" / "vma")}' if DEPS else cmd_path(vma_include())
     imgui = cmd_path(RUNTIME / 'third_party' / 'imgui')
     rt_inc = f'{inc} -I {cmd_path(out)} -I {vma} -I {imgui}'   # romfs_config.h, vk_mem_alloc.h (+ deps headers), imgui.h
+    ffx_inc = ' '.join(f'-isystem {cmd_path(RUNTIME / FFX / d)}' for d in ('sdk/include', 'sdk/src/backends/shared', 'spirv'))
     libs = [f'-L {cmd_path(DEPS / "lib")}'] + (LLVM_LINK_LIBS if WIN else LINK_LIBS) if DEPS else LINK_LIBS
     # A compiler cache (sccache) may front clang: every lift rewrites the generated chunks with the same contents, so
     # the cached objects save the compile step on the next build.
@@ -497,7 +502,12 @@ def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=False, runtime_lib=
                          f'{ninja_path(icon_file)}')
         else:
             lines.append(f'build {ninja_path(o)}: cc_rt {ninja_path(src)}')
-            if src.suffix == '.cpp':   # the Ampere lowering headers (runtime/third_party/eglantine) need C++20
+            if src.is_relative_to(RUNTIME / FFX):   # ffx_compat.h lets the SDK's own sources build with clang
+                lines.append(f'  rtflags = $rtflags {ffx_inc} -I {cmd_path(RUNTIME / FFX / "sdk" / "src" / "shared")} '
+                             f'-include {cmd_path(RUNTIME / FFX / "ffx_compat.h")} -w')
+            elif src.name == 'vk_fsr3.cpp':
+                lines.append(f'  rtflags = $rtflags {ffx_inc}')
+            elif src.suffix == '.cpp':   # the Ampere lowering headers (runtime/third_party/eglantine) need C++20
                 lines.append(f'  rtflags = $rtflags -std=c++20 -I {cmd_path(RUNTIME / "third_party" / "eglantine")}')
         rt.append(o)
     objs['runtime'] = rt

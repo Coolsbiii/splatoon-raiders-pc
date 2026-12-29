@@ -78,7 +78,7 @@ typedef struct {
     view_t v;
     tex_t t;
 } TexSlot;
-typedef struct { samp_par p; VkSampler s, sp; uint8_t used; } SampSlot;   // s: vk_sampler_for(&p) once looked up; sp:
+typedef struct { samp_par p; VkSampler s, sp; float bias; uint8_t used; } SampSlot;   // s: vk_sampler_for(&p) once looked up; sp:
                                                                            // its point-sampled form (vk_sampler_point_by_id_locked)
 enum { DESC_TEXTURE = 1, DESC_SAMPLER };
 typedef struct {
@@ -2254,7 +2254,25 @@ VkSampler vk_sampler_for(const samp_par *s) {
     return v;
 }
 
-// Samplers live until shutdown, so a slot keeps the one its parameters map to until it is registered again.
+// DLSS and FSR 3.1 make a picture larger than the scene (vk_dlss.c): the scene's textures are sampled for the output's
+// size, bias = log2(input / output), so that their detail is there to keep. Only filtered, mipmapped samplers that
+// repeat: the clamped ones read screen-sized buffers, tables and the HUD.
+static float scene_bias;
+
+void vk_sampler_scene_bias(float bias) {
+    if (scene_bias == bias) return;
+    scene_bias = bias;
+    __atomic_fetch_add(&samp_gen, 1, __ATOMIC_RELEASE);
+}
+
+static int scene_sampler(const samp_par *p) {
+    return !p->cmp_mode && p->minf == NVN_MIN_FILTER_LINEAR_MIPMAP_LINEAR &&
+           (p->ws == NVN_WRAP_MODE_REPEAT || p->ws == NVN_WRAP_MODE_MIRRORED_REPEAT || p->wt == NVN_WRAP_MODE_REPEAT ||
+            p->wt == NVN_WRAP_MODE_MIRRORED_REPEAT);
+}
+
+// Samplers live until shutdown, so a slot keeps the one its parameters map to until it is registered again or the
+// scene's bias changes.
 VkSampler vk_sampler_by_id_locked(const dpool_ref *pool, int id) {
     VkCtx *c = vk_ctx();
     if (!c) return VK_NULL_HANDLE;
@@ -2262,7 +2280,11 @@ VkSampler vk_sampler_by_id_locked(const dpool_ref *pool, int id) {
     DescSlot *d = descriptor_slot(pool, id, 1u << 12, 0);
     if (d && d->kind == DESC_SAMPLER) {
         SampSlot *s = &d->u.sampler;
-        if (!s->s) s->s = sampler_for(c, &s->p);
+        if (!s->s || s->bias != scene_bias) {
+            samp_par k = s->p;
+            if (scene_sampler(&k)) k.lod_bias += scene_bias;
+            s->s = sampler_for(c, &k), s->bias = scene_bias;
+        }
         v = s->s;
     }
     return v;
