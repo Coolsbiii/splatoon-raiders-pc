@@ -685,6 +685,19 @@ def main():
             print(f'Raiders 3D sizes unavailable: {error}', flush=True)
         else:
             print('Raiders 3D sizes: the size call matched', flush=True)
+        import raiders_net      # Online Play and Local Play start LAN Play, set raidersnet
+        try:
+            table = raiders_timing.merge(table, raiders_net.resolve(args.exefs / 'main', mods), mods)
+        except patches.PatchError as error:
+            print(f'Raiders multiplayer buttons unavailable: {error}', flush=True)
+        else:
+            print('Raiders multiplayer buttons: both hooks matched', flush=True)
+        try:
+            table = raiders_timing.merge(table, raiders_net.resolve_wait(args.exefs / 'main', mods), mods)
+        except patches.PatchError as error:
+            print(f'Raiders multiplayer waiting time unavailable: {error}', flush=True)
+        else:
+            print('Raiders multiplayer waiting time: both hooks matched', flush=True)
     patch_header = patches.header_text(table, GENERATED_MARKER)
     if pitch_map:
         patch_header += f'#define RT_RAIDERS_PITCH_MAP {pitch_map:#x}ull\n'

@@ -22,6 +22,11 @@
 #include "nvn_api.h"
 #include "platform/platform.h"
 
+#if defined(NET_INSTALL_TEST) || defined(NET_INSTALL_UNPINNED) || defined(SM_TEST) || defined(SB_TIME_DIV) || \
+    defined(DIRECT_TEST) || defined(SPR_STEAM_MOCK) || defined(NET_PAGE_TEST)
+#error "a switch of the network tests is set: the game would skip checks of the files it downloads or cut its time limits"
+#endif
+
 #define SYM_INIT_START "_ZN2nn4init5StartEmmPFvvES2_S2_"
 // main: return addresses of nnMain's SetFocusHandlingMode call (1.1.1 and 1.2.1 from this port's analysis of main;
 // 1.4.3 from MacNativeGames' scripts/verify_boot.py) and of the first nvnBootstrapLoader call, per game version.
@@ -424,6 +429,7 @@ static void boot_main(void *arg) {
     raiders_camera_init();
     raiders_tick_init();   // raiders_tick.c, TOTK_RAIDERS_TICK
     raiders_3d_init();     // raiders_3d.c, TOTK_RAIDERS_3D
+    raiders_net_init();    // raiders_net.c, the multiplayer page's buttons
     frame_step_init();
     res_init();
     cb_addr[0] = hostfn_register("<rtld loader_ready>", cb_loader_ready);
