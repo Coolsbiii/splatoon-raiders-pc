@@ -87,7 +87,7 @@ static void desc_set(Desc &d, UiTextId desc, const char *key, const CfgMeta *m, 
     if (disabled)
         snprintf(d.text + n, sizeof d.text - n, "\n\n%s", disabled);
     else if (cfg_from_env(key))
-        snprintf(d.text + n, sizeof d.text - n, "\n\n%s %s", menu_text(UI_MENU_SET_BY_ENV), key);
+        snprintf(d.text + n, sizeof d.text - n, "\n\n%s SPR_%s", menu_text(UI_MENU_SET_BY_ENV), key + strlen("TOTK_"));
     else if (m && !m->live)
         snprintf(d.text + n, sizeof d.text - n, "\n\n%s", menu_text(UI_MENU_AFTER_RESTART));
 }

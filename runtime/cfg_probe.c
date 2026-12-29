@@ -1,4 +1,4 @@
-// --probe-cfg: totk.ini parsing, the environment override, the DKB_ names and a missing file (cfg.c). Needs no game
+// --probe-cfg: totk.ini parsing, the environment override, the SPR_ and DKB_ names and a missing file (cfg.c). Needs no game
 // files.
 #include <stdint.h>
 #include <stdio.h>
@@ -73,6 +73,9 @@ int probe_cfg(void) {
     CHECK(EQ(cfg_get("TOTK_FPS60"), "1") && cfg_from_env("TOTK_FPS60"), "DKB_ name stands for the TOTK_ one");
     plat_setenv("TOTK_FPS60", "0");
     CHECK(EQ(cfg_get("TOTK_FPS60"), "1"), "DKB_ name wins over the TOTK_ one");
+    plat_setenv("SPR_FPS60", "0");
+    CHECK(EQ(cfg_get("TOTK_FPS60"), "0") && cfg_from_env("TOTK_FPS60"), "SPR_ name wins over the DKB_ and TOTK_ ones");
+    plat_setenv("SPR_FPS60", NULL);
     plat_setenv("DKB_FPS60", NULL);
     plat_setenv("TOTK_FPS60", NULL);
     plat_file_delete(path);

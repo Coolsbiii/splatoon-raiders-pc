@@ -29,7 +29,7 @@ Each entry says whether it is **tested** or **experimental**. Experimental means
 - **No more lost sound with a DualSense on USB** (pull request #84) - **experimental** here: not tried with a real DualSense by the maintainer.
 - **Frame generation: 120, 144 or 240 FPS** (pull request #85) - **experimental**, off by default. *Frame rate (frame generation)* (F1 menu, Game) makes pictures between the game's own 60, up to your screen's refresh rate. The motion looks smoother, but the controls answer about one frame later and fast edges can shimmer. In one test on an RTX 3050 the game's own rate fell to about 45 at times; if it does for you, set it back to 60 FPS. Not tried on AMD, Intel or Linux.
 - **Your own amiibo dumps** (issue #67, pull request #90) - **experimental**. Put the `.bin` dumps of your figures in the `amiibo` folder and choose one in the F1 menu, Controls.
-- **Frames come out more evenly** (pull request #91), for about 15 ms of latency at 60 fps. `TOTK_PRESENT_HOLD=0` is the old way.
+- **Frames come out more evenly** (pull request #91), for about 15 ms of latency at 60 fps. `SPR_PRESENT_HOLD=0` is the old way.
 - **Less processor work for each draw** (pull requests #92 and #93).
 - **The setup** (pull requests #86, #87 and #94): it no longer asks for disk space for game files it keeps, extracts lost ones again, reads a settings file saved in a Windows code page, and leaves the game data whole when it runs while the game is open.
 - **The log is now `logs/spr.log`** (pull request #89), not `dkb.log`.
@@ -42,38 +42,38 @@ The AMD and Linux memory fixes of 0.2.7 can be turned off one by one, which tell
 
 | Setting | What it does | Default |
 |---|---|---|
-| `TOTK_POOL_LAZY=0` | Makes the GPU copy of the game's memory at once, as in 0.2.6 (Linux memory fix off) | on |
-| `TOTK_VERTEX_REPACK=0` / `=1` | Turns the vertex copy off, or on where it is off by default (Linux and NVIDIA) | on with AMD's Windows driver only |
-| `TOTK_BC_COPY_BUFFER=0` | Copies the small compressed pictures as in 0.2.6 (crash fix off) | on |
+| `SPR_POOL_LAZY=0` | Makes the GPU copy of the game's memory at once, as in 0.2.6 (Linux memory fix off) | on |
+| `SPR_VERTEX_REPACK=0` / `=1` | Turns the vertex copy off, or on where it is off by default (Linux and NVIDIA) | on with AMD's Windows driver only |
+| `SPR_BC_COPY_BUFFER=0` | Copies the small compressed pictures as in 0.2.6 (crash fix off) | on |
 
-- Windows (Command Prompt): `set TOTK_VERTEX_REPACK=0` then `spr-recomp.exe --boot`
-- Windows (PowerShell): `$env:TOTK_VERTEX_REPACK="0"; .\spr-recomp.exe --boot`
-- Linux / Steam Deck: `TOTK_VERTEX_REPACK=0 ./spr-recomp --boot`
+- Windows (Command Prompt): `set SPR_VERTEX_REPACK=0` then `spr-recomp.exe --boot`
+- Windows (PowerShell): `$env:SPR_VERTEX_REPACK="0"; .\spr-recomp.exe --boot`
+- Linux / Steam Deck: `SPR_VERTEX_REPACK=0 ./spr-recomp --boot`
 
 Close the window or the terminal between two tries so a setting does not stay on.
 
-**AMD on Linux (Mesa RADV) with streaks or white haze:** the vertex copy is off there, because Mesa may read those vertices correctly. Please try `TOTK_VERTEX_REPACK=1` and say whether the streaks go.
+**AMD on Linux (Mesa RADV) with streaks or white haze:** the vertex copy is off there, because Mesa may read those vertices correctly. Please try `SPR_VERTEX_REPACK=1` and say whether the streaks go.
 
 **What to look for in `logs/spr.log`** (useful to say in the report, and to check that a fix is on):
 
 - `vk: vertex data with misaligned fetches is repacked: on` - the vertex fix is on. Lines `vk: vertex stream ... repacked to ...` follow when the game draws such vertices (the first zone): if they show and the streaks stay, say so.
 - `vk: BC render target level ... goes back through a buffer` - the crash fix was used.
-- `vk: imported pools are imported on their first GPU use (TOTK_POOL_LAZY)` - the memory fix is on.
-- With `TOTK_TRACE=perf`: `mem: shadow at frame ...` (Linux) gives the memory of those GPU copies, and `perf: frame ...` the video memory in use (`vram ... of ... MiB`). Send these for any memory problem or freeze on a handheld.
+- `vk: imported pools are imported on their first GPU use` - the memory fix is on.
+- With `SPR_TRACE=perf`: `mem: shadow at frame ...` (Linux) gives the memory of those GPU copies, and `perf: frame ...` the video memory in use (`vram ... of ... MiB`). Send these for any memory problem or freeze on a handheld.
 - After a crash: the lines starting with `vk: device lost: heap` (how full the GPU memory was) and `vk: GPU breadcrumbs` (where the GPU stopped).
 
 **What to send** (in one comment on the issue, or a new issue):
 
 1. **Your hardware**: GPU or handheld model, driver version (Adrenalin on Windows, Mesa on Linux; on SteamOS or Bazzite the system version), Windows version or Linux distribution, and the SPR Recomp version.
 2. **A log made with the AMD options**, after playing until the glitch or the crash:
-   - Windows (Command Prompt): `set TOTK_CRUMB_BIND=1` then `set TOTK_TRACE=perf` then `spr-recomp.exe --boot`
-   - Windows (PowerShell): `$env:TOTK_CRUMB_BIND="1"; $env:TOTK_TRACE="perf"; .\spr-recomp.exe --boot`
-   - Linux: `TOTK_CRUMB_BIND=1 TOTK_TRACE=perf ./spr-recomp --boot`
+   - Windows (Command Prompt): `set SPR_CRUMB_BIND=1` then `set SPR_TRACE=perf` then `spr-recomp.exe --boot`
+   - Windows (PowerShell): `$env:SPR_CRUMB_BIND="1"; $env:SPR_TRACE="perf"; .\spr-recomp.exe --boot`
+   - Linux: `SPR_CRUMB_BIND=1 SPR_TRACE=perf ./spr-recomp --boot`
 
    Attach `logs/spr.log` (drag the file into the comment; do not paste it), and `spr.1.log` if you started the game again since.
 3. **A screenshot** of the glitch, and where it shows (title, hub, which zone).
-4. **Which of the settings above change it** (same, gone or different, with a screenshot if different). For graphics glitches, `TOTK_NAN_GUARD=mark`, `TOTK_FEEDBACK_SNAP=0`, `TOTK_VEC_INDEX_FIX=0` and `TOTK_DEMOTE=0` are still useful to try one at a time.
-5. **If you can, a frame dump** of a frame with the glitch on screen: `TOTK_DUMP=7200` for a glitch about 2 minutes after starting (the game counts about 60 frames a second). Zip the `dump` folder written next to the game and attach it, or a link to it.
+4. **Which of the settings above change it** (same, gone or different, with a screenshot if different). For graphics glitches, `SPR_NAN_GUARD=mark`, `SPR_FEEDBACK_SNAP=0`, `SPR_VEC_INDEX_FIX=0` and `SPR_DEMOTE=0` are still useful to try one at a time.
+5. **If you can, a frame dump** of a frame with the glitch on screen: `SPR_DUMP=7200` for a glitch about 2 minutes after starting (the game counts about 60 frames a second). Zip the `dump` folder written next to the game and attach it, or a link to it.
 
 Never attach game files, keys, your dump or anything from the setup's build folder: the log, screenshots and the `dump` folder are all that is needed.
 
@@ -116,18 +116,18 @@ The log is `logs/spr.log` in the install folder, next to `spr-recomp.exe` (Windo
 
 **A more detailed log.** For a slowdown, stutter or low frame rate, start the game with the performance trace on. It adds a line every 60 frames with the frame time, what held the frame back and the GPU time:
 
-- Windows (Command Prompt, in the install folder): `set TOTK_TRACE=perf` then `spr-recomp.exe --boot`
-- Windows (PowerShell, in the install folder): `$env:TOTK_TRACE="perf"; .\spr-recomp.exe --boot`
-- Linux (terminal, in the install folder): `TOTK_TRACE=perf ./spr-recomp --boot`
+- Windows (Command Prompt, in the install folder): `set SPR_TRACE=perf` then `spr-recomp.exe --boot`
+- Windows (PowerShell, in the install folder): `$env:SPR_TRACE="perf"; .\spr-recomp.exe --boot`
+- Linux (terminal, in the install folder): `SPR_TRACE=perf ./spr-recomp --boot`
 
 **AMD: a log for a crash or a graphics glitch.** Start the game with the GPU breadcrumbs, which name in the log the last shaders the GPU ran before a crash, together with the performance trace:
 
-- Windows (Command Prompt, in the install folder): `set TOTK_CRUMB_BIND=1` then `set TOTK_TRACE=perf` then `spr-recomp.exe --boot`
-- Windows (PowerShell, in the install folder): `$env:TOTK_CRUMB_BIND="1"; $env:TOTK_TRACE="perf"; .\spr-recomp.exe --boot`
-- Linux (terminal, in the install folder): `TOTK_CRUMB_BIND=1 TOTK_TRACE=perf ./spr-recomp --boot`
+- Windows (Command Prompt, in the install folder): `set SPR_CRUMB_BIND=1` then `set SPR_TRACE=perf` then `spr-recomp.exe --boot`
+- Windows (PowerShell, in the install folder): `$env:SPR_CRUMB_BIND="1"; $env:SPR_TRACE="perf"; .\spr-recomp.exe --boot`
+- Linux (terminal, in the install folder): `SPR_CRUMB_BIND=1 SPR_TRACE=perf ./spr-recomp --boot`
 
 The game runs a little slower this way. Play until the crash or the glitch, then attach `logs/spr.log` (and `spr.1.log` if you started it again since) with a screenshot of the glitch, your GPU and driver version.
 
-AMD owners can help test the recorder fence: the recorder thread (which records the GPU commands on a second thread, faster) is off by default on AMD because it crashed at launch in 0.1.8. Start the game the same way with `TOTK_VK_RECORDER=1` instead of `TOTK_TRACE=perf`, and say in an issue whether it still crashes.
+AMD owners can help test the recorder fence: the recorder thread (which records the GPU commands on a second thread, faster) is off by default on AMD because it crashed at launch in 0.1.8. Start the game the same way with `SPR_VK_RECORDER=1` instead of `SPR_TRACE=perf`, and say in an issue whether it still crashes.
 
 Play until the problem shows, close the game, then attach `logs/spr.log`.

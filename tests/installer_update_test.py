@@ -44,7 +44,10 @@ class UpdateTest(unittest.TestCase):
     def test_switch(self):
         with patch.dict(os.environ, {'DKB_NO_UPDATE_CHECK': '1'}):
             self.assertTrue(update.disabled())
+        with patch.dict(os.environ, {'SPR_NO_UPDATE_CHECK': '1'}):
+            self.assertTrue(update.disabled())
         with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('SPR_NO_UPDATE_CHECK', None)
             os.environ.pop('DKB_NO_UPDATE_CHECK', None)
             self.assertFalse(update.disabled())
             self.assertTrue(update.disabled(True))
