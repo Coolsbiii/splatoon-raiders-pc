@@ -232,6 +232,9 @@
 [input]
 # Gamepad motion controls (0 = off) and vibration (0 = off).
 # motion = 1
+# How far the controller is raised from flat, in degrees (0 to 90), when the game should aim straight ahead. For a phone
+# or a handheld held up to see its screen. Changes while the game runs take effect at once.
+# motion_tilt = 0
 # The gyro's error at rest, written by the game: "Calibrate gyro" in the menu's Controls tab measures it (turn rates in
 # radians per second, then the controller it belongs to). Delete the line to start over.
 # gyro_bias =

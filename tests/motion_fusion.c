@@ -171,6 +171,27 @@ int main(void) {
     for (int i = 0; i < 10; i++) feed(r, bias, 250), more += motion_bias_take(r, kept);
     fails += more > 1;   // at most once more, when it has settled further
 
+    // Held raised by 50 degrees with the tilt set to that, turning about the vertical: the game sees a flat controller
+    // turning about its z axis. Raised 10 degrees more, it sees 10.
+    MotionFusion *phone = motion_new();
+    MotionState hs;
+    const double deg = M_PI / 180, held[3] = {0, -sin(50 * deg), -cos(50 * deg)};
+    const double pan[3] = {0, M_PI / 2 * sin(50 * deg), M_PI / 2 * cos(50 * deg)}, up[3] = {10 * deg, 0, 0};
+    motion_tilt_set(phone, 50 * deg);
+    motion_feed(phone, held, pan, t += 4000000);
+    for (int i = 0; i < 250; i++) motion_feed(phone, held, pan, t += 4000000);
+    assert(motion_read(phone, &hs, 1, t) == 1);
+    printf("raised 50 degrees, tilt 50: acceleration (%.3f %.3f %.3f), turned (%.3f %.3f %.3f)\n", hs.acc[0], hs.acc[1],
+           hs.acc[2], hs.angle[0], hs.angle[1], hs.angle[2]);
+    fails += fabs(hs.acc[1]) > 1e-5 || fabs(hs.acc[2] + 1) > 1e-5 || fabs(hs.angle[1]) > 1e-4 ||
+             fabs(hs.angle[2] - 0.25) > 0.002 || fabs(hs.dir[8] - 1) > 1e-3 || fabs(hs.dir[1] - 1) > 0.01;
+    for (int i = 1; i <= 250; i++) {
+        double p = (50 + i * 0.04) * deg, a[3] = {0, -sin(p), -cos(p)};
+        motion_feed(phone, a, up, t += 4000000);
+    }
+    assert(motion_read(phone, &hs, 1, t) == 1);
+    fails += fabs(hs.dir[5] - sin(10 * deg)) > 0.01 || fabs(hs.acc[1] + sin(10 * deg)) > 1e-3;
+
     // Another controller: the bias is forgotten.
     motion_bias_reset(m);
     fails += m->bias[2] != 0;

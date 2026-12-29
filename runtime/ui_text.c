@@ -193,6 +193,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CHANNELS_AUTO] = "Automatic", [UI_MENU_CHANNELS_STEREO] = "Stereo", [UI_MENU_CHANNELS_51] = "5.1 surround",
 
     [UI_MENU_MOTION] = "Motion controls", [UI_MENU_MOTION_DESC] = "Aiming with the controller's gyroscope.",
+    [UI_MENU_MOTION_TILT] = "Gyro angle",
+    [UI_MENU_MOTION_TILT_DESC] = "How far you raise the controller from flat to aim straight ahead. 0 is a controller held flat; try 45 or more for a phone or a handheld.",
     [UI_MENU_GYRO_CALIB] = "Calibrate gyro",
     [UI_MENU_GYRO_CALIB_DESC] = "If the camera slides by itself: hold the controller still, or put it down, press this and keep still for 3 seconds. The result is kept for this controller.",
     [UI_MENU_GYRO_CALIB_RUNNING] = "Hold still...",
@@ -580,6 +582,8 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_CHANNELS_AUTO] = "Автоматически", [UI_MENU_CHANNELS_STEREO] = "Стерео", [UI_MENU_CHANNELS_51] = "Объёмный 5.1",
 
     [UI_MENU_MOTION] = "Управление движением", [UI_MENU_MOTION_DESC] = "Прицеливание гироскопом контроллера.",
+    [UI_MENU_MOTION_TILT] = "Угол гироскопа",
+    [UI_MENU_MOTION_TILT_DESC] = "Насколько поднят контроллер, когда вы целитесь прямо. 0 — контроллер лежит ровно; для телефона или портативной консоли попробуйте 45 и больше.",
     [UI_MENU_GYRO_CALIB] = "Калибровка гироскопа",
     [UI_MENU_GYRO_CALIB_DESC] = "Если камера уезжает сама: держите контроллер неподвижно или положите его, нажмите и не двигайте 3 секунды. Результат сохраняется для этого контроллера.",
     [UI_MENU_GYRO_CALIB_RUNNING] = "Не двигайте...",
@@ -957,6 +961,8 @@ static const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_CHANNELS_AUTO] = "자동", [UI_MENU_CHANNELS_STEREO] = "스테레오", [UI_MENU_CHANNELS_51] = "5.1 서라운드",
 
     [UI_MENU_MOTION] = "모션 컨트롤", [UI_MENU_MOTION_DESC] = "컨트롤러의 자이로 센서로 조준합니다.",
+    [UI_MENU_MOTION_TILT] = "자이로 각도",
+    [UI_MENU_MOTION_TILT_DESC] = "정면을 조준할 때 컨트롤러를 수평에서 얼마나 세우는지 정합니다. 0은 수평이며, 휴대폰이나 휴대용 기기는 45 이상을 써 보세요.",
     [UI_MENU_GYRO_CALIB] = "자이로 보정",
     [UI_MENU_GYRO_CALIB_DESC] = "카메라가 저절로 움직일 때: 컨트롤러를 가만히 들거나 내려놓고 누른 뒤 3초 동안 움직이지 마세요. 결과는 이 컨트롤러용으로 저장됩니다.",
     [UI_MENU_GYRO_CALIB_RUNNING] = "움직이지 마세요...",

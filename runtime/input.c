@@ -1183,6 +1183,16 @@ int input_motion_enabled(void) {
     return on;
 }
 
+static void motion_tilt_update(void) {
+    static unsigned seen;
+    static int read;
+    unsigned v = cfg_version();
+    if (read && v == seen) return;
+    read = 1;
+    seen = v;
+    motion_tilt_set(motion_global(), fmin(fmax(cfg_double("TOTK_MOTION_TILT"), 0), 90) * (M_PI / 180));
+}
+
 // 250 Hz: the gamepads update (reports read, rumble expiry) and the newest gyro and accelerometer sample goes into the
 // fusion. Without a gamepad with sensors, or with motion off (TOTK_MOTION=0, live), nothing is fed and the six-axis
 // sensor reads at rest.
@@ -1226,6 +1236,7 @@ static void motion_main(void *arg) {
         if (!have || !input_motion_enabled()) continue;
         double acc[3], gyro[3];
         input_motion_axes(a, g, acc, gyro);
+        motion_tilt_update();
         motion_feed(motion_global(), acc, gyro, kern_now_ns());
         bias_keep();
     }
