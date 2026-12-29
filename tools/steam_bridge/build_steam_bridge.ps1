@@ -71,6 +71,11 @@ try {
     }
     $VsInstall = & $VsWhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (-not $VsInstall) {
+        # -latest leaves out previews and installs that Visual Studio marks incomplete; their compiler may be whole.
+        $VsInstall = & $VsWhere -all -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_ 'VC\Auxiliary\Build\vcvars64.bat') } | Select-Object -First 1
+    }
+    if (-not $VsInstall) {
         throw "Visual Studio C++ x64 Build Tools not found via vswhere."
     }
     $VcVars = Join-Path $VsInstall 'VC\Auxiliary\Build\vcvars64.bat'

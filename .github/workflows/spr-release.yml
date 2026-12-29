@@ -4,6 +4,8 @@ name: SPR setup zip
 # --game raiders) and SPR-Setup-<version>-x86_64.AppImage (the same for Linux and SteamOS, tools/make_release_linux.py),
 # with no game data. A manual run or a push to a tag only uploads them as workflow artifacts; a tag named v* also
 # publishes both as a GitHub release with the notes of .github/release-notes.md. There is no macOS package.
+# The zip built here has no Steam or Epic helper: those need Valve's or Epic's SDK, which may not be uploaded. A release
+# with them is made by hand (tools/make_release.py --net); its tag starts this workflow too, which then leaves it alone.
 
 on:
   workflow_dispatch:
@@ -69,6 +71,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [zip, appimage]
     runs-on: ubuntu-24.04
+    outputs:
+      created: ${{ steps.release.outputs.created }}
     steps:
       - uses: actions/checkout@v4   # for .github/release-notes.md
       - uses: actions/download-artifact@v4
@@ -76,14 +80,22 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Publish the release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "The release exists already; it stays as it is."
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" dist/SPR-Setup-* --repo "$GITHUB_REPOSITORY" --latest --title "SPR Recomp $GITHUB_REF_NAME" --notes-file .github/release-notes.md --generate-notes
+          echo "created=true" >> "$GITHUB_OUTPUT"
 
   discord:
     # A release created with github.token starts no "release: published" workflow, so the post is called from here.
+    # One published by hand does start it, so this job is only for a release made here.
     needs: publish
+    if: needs.publish.outputs.created == 'true'
     uses: ./.github/workflows/discord-release.yml
     with:
       tag: ${{ github.ref_name }}

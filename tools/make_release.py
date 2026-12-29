@@ -530,9 +530,15 @@ NET_OF_REPO = {'READ ME.txt': 'player_guide.txt', 'eos_config.example.ini': 'eos
 
 
 def build_net(out, net):
-    """net/ from the folder --net names (steam/ and eos/): only NET_FILES are taken."""
+    """net/ from the folder --net names (steam/, eos/ or both): only NET_FILES are taken. A service without a folder is
+    left out, and the game's menu then says that it is not installed."""
+    services = {s for s in ('steam', 'eos') if (net / s).is_dir()}
+    if not services:
+        sys.exit(f'{net}: holds neither steam/ nor eos/, build the network helpers first')
     for name in sorted(NET_FILES):
         _, service, file = name.split('/')
+        if service not in services:
+            continue
         src = ROOT / 'tools' / f'{service}_bridge' / NET_OF_REPO[file] if file in NET_OF_REPO else net / service / file
         if not src.is_file():
             sys.exit(f'{src}: missing, build the network helpers first')
@@ -645,7 +651,7 @@ def main():
     ap.add_argument('--out', type=Path, help='release folder (replaced); default build/release/SPR-Setup or DKB-Setup')
     ap.add_argument('--zip', type=Path, nargs='?', const=True,
                     help='also write the folder as this zip; a bare --zip means <name>-<version>-windows.zip beside it')
-    ap.add_argument('--net', type=Path, help='folder with steam/ and eos/: ships the network helpers built beforehand')
+    ap.add_argument('--net', type=Path, help='folder with steam/, eos/ or both: ships the network helpers built beforehand')
     ap.add_argument('--prove', action='store_true', help='only run the compile-and-probe check on an existing folder')
     args = ap.parse_args()
     global GAME

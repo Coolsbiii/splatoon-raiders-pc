@@ -1,4 +1,4 @@
-## v0.5.1: smaller 3D sizes for weak graphics cards
+## v0.6.0: multiplayer, DLSS and FSR 3.1
 
 # **Don't forget to follow me on X for news about the next releases: https://x.com/Lyriiiie**
 
@@ -7,13 +7,52 @@
 
 SPR Recomp: a static recompilation of *Splatoon Raiders* (Switch 2) to a native Windows and Linux executable with a Vulkan renderer. It is an experimental fork of DKB Recomp (itself built on TotK Recomp).
 
-## Thank you, eliasm4r
+## Thank you
 
-**Most of 0.5.0, which this release includes, comes from [eliasm4r](https://github.com/eliasm4r)**, who sent eleven pull requests (#84 to #94): the sound fix, frame generation, amiibo, the smoother and cheaper frames and the setup fixes below. Thank you!
+- **[VitrelArc](https://github.com/VitrelArc)** wrote the multiplayer (pull request #100).
+- **[eliasm4r](https://github.com/eliasm4r)** wrote everything else that is new in 0.6.0 (pull requests #95 to #99) and most of 0.5.0.
+
+## New in 0.6.0
+
+- **Multiplayer for up to four players** (pull request #100, issues #10 and #19) - **experimental**. At the radio in camp, choose *Local Play* or *Online Play*. See [Multiplayer](#multiplayer) below before you start.
+- **DLSS and FSR 3.1** (pull request #99) - **experimental**. *Upscaler* (F1 menu, Screen) enlarges the 3D with AMD FSR 3.1 on any graphics card or with NVIDIA DLSS on an RTX card, and changes at once. FSR 1 stays the default. DLSS needs your own `nvngx_dlss.dll` next to `spr-recomp.exe`; no NVIDIA file is included. Tested on an RTX 4070 in the hub only: not in missions, not on AMD, Intel or Linux. Fast characters can show rough edges with FSR 3.1.
+- **Gyro angle** (pull request #95) - **experimental**. If you play on a phone or a handheld held up to see its screen, set how far you raise it (F1 menu, Controls).
+- **The F1 menu in seven more languages** (pull request #96): French, German, Spanish, Italian, Brazilian Portuguese, Japanese and Simplified Chinese. Only the French was read by a speaker, so please report mistakes. The new multiplayer texts are in English, Russian and Korean only.
+- **The settings file is now `spr.ini`** (pull request #98). Your settings are copied from `dkb.ini` at the first start.
+- **Settings in the environment start with `SPR_`** (pull request #97). The old `TOTK_` and `DKB_` names still work.
+
+## Multiplayer
+
+**Only play with people you trust**, whether you host or join. The game reads whatever the other players send, with network code that was made for a console. We know of no way to attack a PC through it, but we cannot rule one out. **Do not use Local Play on public or shared Wi-Fi.**
+
+Nothing opens on the network until you choose Local Play or Online Play at the radio. The game never connects to Nintendo's servers.
+
+| Way to play | At the radio | What you need | Who sees your IP address |
+|---|---|---|---|
+| **Home network** | Local Play | PCs on the same network. When Windows asks about the firewall, allow private networks only | Devices on your network |
+| **Direct connection** | Online Play | The host has a public IPv4 address and forwards one UDP port (28472 by default). Friends need no router setup | The host and the friends see each other's |
+| **Steam** (Windows only in this release) | Online Play | Steam running, everyone a direct Steam friend of the host, and Valve's `steam_api64.dll` (see below) | Valve only |
+| **Epic** | Online Play | **Not included in this release**: you have to build its helper program yourself | Epic only |
+
+Every player needs the same version of SPR Recomp and of the game. Pick the service in the F1 menu, Network, *Online Play uses*.
+
+**To play over Steam**, each player adds one file from Valve, which this project does not include:
+
+1. Sign in at https://partner.steamgames.com/downloads/list with your Steam account, accept Valve's agreement and download the Steamworks SDK.
+2. From the zip, copy `sdk/redistributable_bin/win64/steam_api64.dll` into the `net/steam` folder next to `spr-recomp.exe` (F1 menu, Network, *Open the Steam folder*).
+3. Start Steam, then the game. *Steam SDK file* in the Network tab should say *Installed*.
+
+While you play, Steam shows you in *Spacewar*, Valve's example game, because this project has no page of its own on Steam. Valve may stop this at any time. This project is not affiliated with Valve, Epic Games or Nintendo.
+
+**To start a raid:** the host opens the connection first and the friends join it. Then one player presses **Y** at the radio to create a room and the others pick it from the list. Hold **ZR** in the room list to close the connection. The [multiplayer guide](https://github.com/Elie-0066/SPR-Recomp-Project/blob/raiders/docs/multiplayer.md) has every step and the common problems.
+
+**What was tested:** its author played Local Play and direct connections for one raid each with two players on this code, and Steam and direct connections over the internet with earlier versions of it. If something fails, please send `logs/spr.log` of both players, and say which way you played.
+
+**No online play wanted?** Delete the `net` folder next to the game. Local Play is built in, but does nothing until you choose it.
+
+If you have 0.5.0 or 0.5.1, *Update SPR Recomp* (F1 menu, Menu) can get this version; that button is still experimental.
 
 ## New in 0.5.1
-
-If you have 0.5.0, *Update SPR Recomp* (F1 menu, Menu) can get this version; that button is still experimental.
 
 - **3D below 720p** - **experimental**. *3D resolution* (F1 menu, Screen) has two smaller sizes, Balanced (59 %) and Performance (50 %, 960x540 at 1080p), and Ultra performance (33 %) at 4K. The HUD stays sharp and the change applies at once. For weak graphics cards; it does not help when the processor is the limit. Thanks to [VitrelArc](https://github.com/VitrelArc/SPR-Recomp-Vitrel), who found where the game picks that size. Needs update 65536.
 - **720p and 900p output** - **experimental**. Two smaller choices in *Resolution* (after a restart). The HUD gets softer too, so try *3D resolution* first.
@@ -95,7 +134,7 @@ Both hold the same setup, which builds the game on your machine; neither holds g
 ## State
 
 - The title, the opening cutscene, the character creator, the hub and the first gameplay zone render and play at about 60 fps on an RTX 3050, with the player's body drawn.
-- The game's neural-network upscaler is stood in for by FSR 1 EASU.
+- The game's neural-network upscaler is stood in for by FSR 1 EASU, or by FSR 3.1 or DLSS if you choose one.
 - Resolution (F1 menu, Graphics, after restart): 720p, 900p, 1080p, 1440p or 4K docked; handheld renders 1280x720 up to 1080p and 1920x1080 above. The higher modes are the game's own and have not been played through whole missions yet.
 - The settings that act on Bananza patch sets (render scale, real-time frame timing) are hidden in the Raiders menu: the build has no patch sets.
 
