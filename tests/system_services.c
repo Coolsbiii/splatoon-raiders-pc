@@ -7,16 +7,9 @@
 static RtHostEntry display_version;
 static RtHostEntry count_content;
 static RtHostEntry list_content;
-static RtHostEntry network[4];
 static RtHostEntry bcat_init, bcat_mount;
 static RtHostEntry stream_memory;
 static RtHostEntry cached_account;
-static const char *network_symbols[] = {
-    "_ZN2nn4nifm10InitializeEv",
-    "_ZN2nn4nifm27SubmitNetworkRequestAndWaitEv",
-    "_ZN2nn4nifm18IsNetworkAvailableEv",
-    "_ZN2nn4nifm31HandleNetworkRequestErrorResultEv",
-};
 #define DISPLAY_VERSION_SYMBOL "_ZN2nn2oe17GetDisplayVersionEPNS0_14DisplayVersionE"
 #define COUNT_CONTENT_SYMBOL "_ZN2nn3aoc17CountAddOnContentEv"
 #define LIST_CONTENT_SYMBOL "_ZN2nn3aoc16ListAddOnContentEPiii"
@@ -26,10 +19,6 @@ static const char *network_symbols[] = {
         if (!strcmp(sym, DISPLAY_VERSION_SYMBOL)) display_version = (RtHostEntry){sym, fn}; \
         if (!strcmp(sym, COUNT_CONTENT_SYMBOL)) count_content = (RtHostEntry){sym, fn}; \
         if (!strcmp(sym, LIST_CONTENT_SYMBOL)) list_content = (RtHostEntry){sym, fn}; \
-        if (!strcmp(sym, "_ZN2nn4nifm10InitializeEv")) network[0] = (RtHostEntry){sym, fn}; \
-        if (!strcmp(sym, "_ZN2nn4nifm27SubmitNetworkRequestAndWaitEv")) network[1] = (RtHostEntry){sym, fn}; \
-        if (!strcmp(sym, "_ZN2nn4nifm18IsNetworkAvailableEv")) network[2] = (RtHostEntry){sym, fn}; \
-        if (!strcmp(sym, "_ZN2nn4nifm31HandleNetworkRequestErrorResultEv")) network[3] = (RtHostEntry){sym, fn}; \
         if (!strcmp(sym, "_ZN2nn4bcat10InitializeEv")) bcat_init = (RtHostEntry){sym, fn}; \
         if (!strcmp(sym, "_ZN2nn4bcat25MountDeliveryCacheStorageEv")) bcat_mount = (RtHostEntry){sym, fn}; \
         if (!strcmp(sym, "_ZN2nn10streamplay21GetRequiredMemorySizeENS0_14StreamPlayTypeENS0_13StreamingModeEi")) stream_memory = (RtHostEntry){sym, fn}; \
@@ -47,6 +36,9 @@ const char rt_game_display[] = "3.2.0";
 const char *cfg_value(const char *key) { (void)key; abort(); }
 const char *cfg_get(const char *key) { (void)key; abort(); }
 const char *plat_user_locale(void) { abort(); }
+const char *menu_text(UiTextId id) { (void)id; abort(); }
+void menu_toast_for(const char *text, unsigned ms) { (void)text; (void)ms; abort(); }
+int lan_error_is_left(void) { return 0; }
 uint64_t rt_ticks(void) { return 0; }
 const RtConfig *rt_config(void) { abort(); }
 void plat_mutex_lock(PlatMutex *m) { (void)m; abort(); }
@@ -130,15 +122,6 @@ int main(void) {
     c.x[2] = 1;
     list_content.fn(&c);
     assert(c.x[0] == 0 && index == -1);
-    for (int i = 0; i < 4; i++) {
-        if (!network[i].fn) {
-            fprintf(stderr, "missing offline network binding: %s\n", network_symbols[i]);
-            return 1;
-        }
-        network[i].fn(&c);
-        if (i >= 2) assert(c.x[0] == 0);
-        for (int r = 19; r < 31; r++) assert(c.x[r] == (uint64_t)(0x1900 + r));
-    }
     if (!bcat_init.fn || !bcat_mount.fn) {
         fputs("missing offline BCAT bindings\n", stderr);
         return 1;
@@ -146,7 +129,7 @@ int main(void) {
     bcat_init.fn(&c);
     bcat_mount.fn(&c);
     assert(c.x[0] == 0x47a);
-    puts("system services: display version, empty AOC and offline network/BCAT bindings passed");
+    puts("system services: display version, empty AOC and offline BCAT bindings passed");
     return 0;
 }
 

@@ -168,5 +168,169 @@ class DirectMouseLift(unittest.TestCase):
                         ctx.reporter.warning.assert_called_once_with('warn.spr_direct_mouse_unavailable')
 
 
+class CompileDirectBridge(unittest.TestCase):
+    """Compile delivers net/direct/spr-direct-bridge(.exe), checks its hash, and preserves other files in net/."""
+
+    def _make_ctx(self, base):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        dest = base / 'SPR'
+        temp = base / 'work'
+        rt = base / 'runtime'
+        dll_src = base / 'bin' / 'SDL3.dll'
+        dest.mkdir(parents=True, exist_ok=True)
+        temp.mkdir(parents=True, exist_ok=True)
+        (rt / 'direct').mkdir(parents=True, exist_ok=True)
+        (rt / 'direct' / 'player_guide.txt').write_text('direct guide\n', encoding='utf-8')
+        dll_src.parent.mkdir(parents=True, exist_ok=True)
+        dll_src.write_bytes(b'sdl3')
+        return SimpleNamespace(
+            dest=dest,
+            temp=temp,
+            reporter=Mock(),
+            info={'version': {'display_version': '1.0.0'}, 'romfs_dir': str(dest / 'romfs')},
+            options=SimpleNamespace(jobs=2),
+            host={'x86_64_v3': True},
+            layout=SimpleNamespace(
+                python=Path(sys.executable),
+                tools=ROOT / 'tools',
+                runtime=rt,
+                llvm=base / 'llvm',
+                deps=None,
+                sysroot=None,
+                ninja=base / 'ninja',
+                dlls=(dll_src,),
+            ),
+        )
+
+    def _fake_build(self, ctx, bridge_bytes=b'direct-bridge-v1', guide_text='direct guide\n'):
+        def _side_effect(_ctx, _step, _cmd):
+            out = ctx.temp / 'build'
+            out.mkdir(parents=True, exist_ok=True)
+            (out / R.EXE_NAME).write_bytes(b'game-exe')
+            (out / 'romfs-index.bin').write_bytes(b'romfs-idx')
+            bridge = out / R.DIRECT_BRIDGE_REL
+            bridge.parent.mkdir(parents=True, exist_ok=True)
+            bridge.write_bytes(bridge_bytes)
+            if guide_text is not None:
+                (out / R.DIRECT_GUIDE_REL).write_text(guide_text, encoding='utf-8')
+        return _side_effect
+
+    def test_fresh_install_delivers_bridge_and_checks_hash(self):
+        import tempfile
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = self._make_ctx(Path(tmp))
+            step = R.Compile()
+            with patch.object(R, 'run_tool', side_effect=self._fake_build(ctx)):
+                rec = step.run(ctx)
+            bridge = ctx.dest / R.DIRECT_BRIDGE_REL
+            guide = ctx.dest / R.DIRECT_GUIDE_REL
+            self.assertTrue(bridge.is_file())
+            self.assertTrue(guide.is_file())
+            self.assertEqual(rec['direct_bridge_sha256'], R.B.sha256(bridge))
+            self.assertEqual(rec['direct_guide_sha256'], R.B.sha256(guide))
+            self.assertTrue(step.current(ctx, rec))
+
+            # Tampering or deleting invalidates current().
+            bridge.write_bytes(b'corrupted')
+            self.assertFalse(step.current(ctx, rec))
+            bridge.unlink()
+            self.assertFalse(step.current(ctx, rec))
+
+    def test_update_existing_install_preserves_other_net_files(self):
+        import tempfile
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = self._make_ctx(Path(tmp))
+            # Simulate an older installation with existing Steam, EOS, and direct/local.txt files.
+            steam_dll = ctx.dest / 'net' / 'steam' / 'steam_api64.dll'
+            eos_cfg = ctx.dest / 'net' / 'eos' / 'eos_config.ini'
+            local_txt = ctx.dest / 'net' / 'direct' / 'local.txt'
+            for p, content in ((steam_dll, b'valve'), (eos_cfg, b'epic'), (local_txt, b'1.2.3.4\n')):
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(content)
+
+            # Older spr-install.json record has no direct_bridge_sha256 -> current() must be False.
+            (ctx.dest / R.EXE_NAME).write_bytes(b'game-exe')
+            (ctx.dest / 'romfs-index.bin').write_bytes(b'romfs-idx')
+            (ctx.dest / 'SDL3.dll').write_bytes(b'sdl3')
+            old_rec = {
+                'sha256': R.B.sha256(ctx.dest / R.EXE_NAME),
+                'index_sha256': R.B.sha256(ctx.dest / 'romfs-index.bin'),
+            }
+            step = R.Compile()
+            self.assertFalse(step.current(ctx, old_rec))
+
+            with patch.object(R, 'run_tool', side_effect=self._fake_build(ctx, b'direct-bridge-v2')):
+                rec = step.run(ctx)
+            self.assertTrue(step.current(ctx, rec))
+            self.assertEqual((ctx.dest / R.DIRECT_BRIDGE_REL).read_bytes(), b'direct-bridge-v2')
+            # Untouched sibling files under net/ and net/direct/.
+            self.assertEqual(steam_dll.read_bytes(), b'valve')
+            self.assertEqual(eos_cfg.read_bytes(), b'epic')
+            self.assertEqual(local_txt.read_bytes(), b'1.2.3.4\n')
+
+    def test_update_older_install_without_net_folder(self):
+        import tempfile
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = self._make_ctx(Path(tmp))
+            self.assertFalse((ctx.dest / 'net').exists())
+            step = R.Compile()
+            with patch.object(R, 'run_tool', side_effect=self._fake_build(ctx)):
+                rec = step.run(ctx)
+            self.assertTrue((ctx.dest / R.DIRECT_BRIDGE_REL).is_file())
+            self.assertTrue(step.current(ctx, rec))
+
+    def test_safe_folder_rejects_non_dir_and_links(self):
+        import tempfile
+        from installer.runner import InstallError
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / 'SPR'
+            dest.mkdir()
+            # A plain file at net/ or net/direct/ must be refused.
+            (dest / 'net').write_bytes(b'not a dir')
+            with self.assertRaises(InstallError) as cm:
+                R.ensure_direct_dir(dest)
+            self.assertEqual(cm.exception.id, 'spr.dest_unrelated')
+            (dest / 'net').unlink()
+
+            (dest / 'net').mkdir()
+            (dest / 'net' / 'direct').write_bytes(b'not a dir')
+            with self.assertRaises(InstallError) as cm:
+                R.ensure_direct_dir(dest)
+            self.assertEqual(cm.exception.id, 'spr.dest_unrelated')
+            (dest / 'net' / 'direct').unlink()
+
+            # A directory junction (Windows, no elevated privilege required) or symlink under net/ must be refused.
+            outside = Path(tmp) / 'outside'
+            outside.mkdir()
+            link = dest / 'net' / 'direct'
+            created = False
+            if hasattr(R.os, 'name') and R.os.name == 'nt':
+                import _winapi
+                try:
+                    _winapi.CreateJunction(str(outside), str(link))
+                    created = True
+                except OSError:
+                    pass
+            if not created:
+                try:
+                    link.symlink_to(outside, target_is_directory=True)
+                    created = True
+                except OSError:
+                    pass
+            self.assertTrue(created, 'could not create a junction or symlink to test path_link guard')
+            with self.assertRaises(InstallError) as cm:
+                R.ensure_direct_dir(dest)
+            self.assertEqual(cm.exception.id, 'dkb.path_link')
+
+
 if __name__ == '__main__':
     unittest.main()
