@@ -138,7 +138,7 @@ static const CfgMeta metas[] = {
     {"MOTION", "1", "0|1", LIVE}, {"MOTION_TILT", "0", "0..90", LIVE}, {"RUMBLE_STRENGTH", "130", "0..300", LIVE}, {"RUMBLE_CURVE", "0.6", "0.2..1.5", LIVE},
     {"RUMBLE_TRIGGERS", "0", "0|1", LIVE}, {"ADAPTIVE_TRIGGERS", "light", "off|light|strong", LIVE}, {"PAD_LAYOUT", "auto", "auto|nintendo|xbox|xbox_prompts|pc_prompts|ps_prompts", LIVE},
     {"STICK_DEADZONE", "8", "0..50", LIVE}, {"CAMERA_SENS_X", "100", "10..300", LIVE}, {"CAMERA_SENS_Y", "100", "10..300", LIVE}, {"MOUSE_CAMERA", "0", "0|1", LIVE}, {"MOUSE_SENS", "1", "0..10", LIVE}, {"MOUSE_INVERT_Y", "0", "0|1", LIVE},
-    {"MENU_LANG", "", "en|ru|ko", LIVE}, {"MENU_THEME", "dk", "dk|classic", LIVE}, {"UPDATE_CHECK", "1", "0|1", LIVE},   // updater.c
+    {"MENU_LANG", "", "en|fr|de|es|it|pt-BR|ru|ja|ko|zh-Hans", LIVE}, {"MENU_THEME", "dk", "dk|classic", LIVE}, {"UPDATE_CHECK", "1", "0|1", LIVE},   // updater.c
     {"AMIIBO", "", NULL, LIVE},   // ov_nfp.c: a file name of the amiibo folder
     {"SWITCH2", "0", "0|1|2", RESTART},   // switch2.c: Switch 2 controllers over Bluetooth LE; 2 also logs each advertising device
     // Advanced: scheduling
