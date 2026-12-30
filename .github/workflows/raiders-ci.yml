@@ -51,7 +51,7 @@ jobs:
         run: python -m py_compile scripts/ci/fetch_dump.py scripts/ci/zip_dump.py scripts/ci/check_ini_keys.py scripts/playtest/run_playtest.py scripts/setup/make_pc_setup.py
 
       - name: Python dependencies
-        run: python -m pip install -r tools/requirements.txt
+        run: python -m pip install -r tools/requirements.txt fonttools==4.68.0
 
       - name: MSYS2 UCRT64 toolchain
         id: msys2
@@ -212,14 +212,18 @@ jobs:
           python -m installer --game raiders --exefs C:\dump\exefs --romfs C:\dump\romfs `
             --dest C:\spr --temp C:\spr-temp --jobs 4 --no-update-check
           if ($LASTEXITCODE -ne 0) {
-            Get-ChildItem C:\spr-temp\logs\*.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime |
-              Select-Object -Last 3 | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_.FullName -Tail 100 }
+            $logs = Get-ChildItem 'C:\spr-temp' -Recurse -Filter '*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime
+            $logs | Select-Object -Last 4 | ForEach-Object { Write-Host "--- $($_.FullName)"; Get-Content $_.FullName -Tail 100 }
             throw "installer failed with $LASTEXITCODE"
           }
           Get-ChildItem C:\spr | Select-Object Name, Length
-          Write-Host '--- lift log: direct mouse camera / fixed tick ---'
-          Select-String -Path C:\spr-temp\logs\*.log -Pattern 'direct mouse camera|fixed tick|Raiders' -ErrorAction SilentlyContinue |
-            Select-Object -First 12 | ForEach-Object { $_.Line }
+          $logs = Get-ChildItem 'C:\spr-temp' -Recurse -Filter '*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime
+          Write-Host '--- installer logs: direct mouse camera / fixed tick ---'
+          $logs | Select-Object -Last 8 | ForEach-Object { Write-Host $_.FullName }
+          if ($logs) {
+            Select-String -Path ($logs | Select-Object -Last 8).FullName -Pattern 'direct mouse camera|all six sites|fixed tick' -ErrorAction SilentlyContinue |
+              Select-Object -First 12 | ForEach-Object { Write-Host $_.Line }
+          }
           Copy-Item 'C:\mesa\x64\vulkan-1.dll' 'C:\spr\vulkan-1.dll' -Force
 
       - name: Play test — probe (title shot + fs trace)
