@@ -274,6 +274,19 @@ def mode_route(install, out, args):
                                last['ms'] if last['ms'] is not None else last.get('asked'),
                                step_fps, step_p95,
                                f'{len(evs)} landed: {",".join(kinds)}{wait_note}'))
+    # Copy the series picture at or before each step to shots/ under the step's name: named evidence
+    # for every row without another run (a fixed-step present is one 60 Hz tick, like the script frame).
+    series = sorted(int(p.stem[1:]) for p in series_dir.glob('f*.png') if p.stem[1:].isdigit())
+    step_names = list(dict.fromkeys(name for name, _ in blocks))
+    for i, name in enumerate(step_names, 1):
+        evs = matched.get(name, [])
+        if not evs or not series:
+            continue
+        before = [s for s in series if s <= evs[0]['frame']] or series[:1]
+        src = series_dir / f'f{max(before):05d}.png'
+        if src.is_file():
+            shutil.copyfile(src, shots_dir / f'r{i:02d}-{name}.png')
+
     # Summary checks.
     problems = []
     if code != 0:
