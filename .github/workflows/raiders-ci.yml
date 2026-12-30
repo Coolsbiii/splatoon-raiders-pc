@@ -53,10 +53,14 @@ jobs:
         run: python -m pip install -r tools/requirements.txt
 
       - name: MSYS2 UCRT64 toolchain
+        id: msys2
         uses: msys2/setup-msys2@v2
         with:
+          # The installer's dev mode uses the MSYS2 installation at C:\msys64 (installer/layout.py
+          # UCRT); the runner image ships one, so reuse it and install the packages into it.
           msystem: UCRT64
-          update: false
+          release: false
+          update: true
           install: >-
             base-devel
             unzip
@@ -67,6 +71,7 @@ jobs:
             mingw-w64-ucrt-x86_64-make
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-libiconv
             mingw-w64-ucrt-x86_64-opus
             mingw-w64-ucrt-x86_64-libvpx
             mingw-w64-ucrt-x86_64-zstd
@@ -80,8 +85,12 @@ jobs:
       - name: Put MSYS2 on PATH
         shell: pwsh
         run: |
+          Write-Host "msys2-location: ${{ steps.msys2.outputs.msys2-location }}"
           Add-Content -Path $env:GITHUB_PATH -Value 'C:\msys64\ucrt64\bin'
-          Get-Content $env:GITHUB_PATH | Select-Object -Last 3
+          foreach ($f in 'clang.exe', 'ninja.exe', 'SDL3.dll', 'libiconv-2.dll', 'libopus-0.dll', 'vulkan-1.dll') {
+            $p = "C:\msys64\ucrt64\bin\$f"
+            Write-Host ("{0}: {1}" -f $f, (Test-Path $p))
+          }
 
       - name: .NET 10 SDK (shader translator)
         uses: actions/setup-dotnet@v4
