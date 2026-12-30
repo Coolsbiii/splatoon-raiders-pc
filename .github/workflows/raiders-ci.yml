@@ -121,21 +121,30 @@ jobs:
           $adir = 'C:\mesa\x64'
           if (-not (Test-Path $adir)) { throw 'C:\mesa\x64 missing after unpack' }
           Get-ChildItem $adir | Select-Object -First 40 Name, Length
-          $icdPath = Join-Path $adir 'lvp_icd.x86_64.json'
-          if (-not (Test-Path $icdPath)) {
-            $found = Get-ChildItem $adir -Filter '*icd*.json' | Select-Object -First 1
-            if (-not $found) { throw 'no lavapipe ICD json in C:\mesa\x64' }
-            $icdPath = $found.FullName
-          }
-          # Absolute library_path: a relative .\vulkan_lvp.dll only resolves when the loader looks
-          # next to the json; the installer runs hostcheck with another working directory.
+          # Write our own ICD manifest with an absolute library_path and register it under
+          # HKLM\SOFTWARE\Khronos\Vulkan\Drivers: the Vulkan loader IGNORES VK_ICD_FILENAMES and
+          # VK_DRIVER_FILES in elevated processes, and GitHub's Windows runner is elevated.
           $lvp = Get-ChildItem $adir -Filter 'vulkan_lvp*.dll' | Select-Object -First 1
           if (-not $lvp) { throw 'vulkan_lvp.dll missing in C:\mesa\x64' }
+          $manifest = Join-Path $adir 'lvp_local.json'
           $escaped = $lvp.FullName.Replace('\', '\\')
-          $json = [regex]::Replace((Get-Content $icdPath -Raw), '"library_path"\s*:\s*"[^"]+"', '"library_path": "' + $escaped + '"')
-          Set-Content -Path $icdPath -Value $json -Encoding Ascii
-          Write-Host "ICD: $icdPath -> $($lvp.FullName)"
-          Get-Content $icdPath
+          @"
+          {
+            "file_format_version": "1.0.0",
+            "ICD": {
+              "library_path": "$escaped",
+              "api_version": "1.4.0",
+              "library_arch": "64"
+            }
+          }
+          "@ | Set-Content -Path $manifest -Encoding Ascii
+          Get-Content $manifest | ForEach-Object { Write-Host "ICD: $_" }
+          if (-not ((Get-Content $manifest -Raw) | ConvertFrom-Json)) { throw 'ICD manifest is not valid JSON' }
+          $reg = 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers'
+          New-Item -Path $reg -Force | Out-Null
+          New-ItemProperty -Path $reg -Name $manifest -Value 0 -PropertyType DWord -Force | Out-Null
+          (Get-ItemProperty -Path $reg).PSObject.Properties |
+            Where-Object Name -match 'lvp|mesa' | ForEach-Object { Write-Host "registry ICD: $($_.Name) = $($_.Value)" }
           # The Vulkan loader (vulkan-1.dll) sits on PATH for hostcheck and the game. MSYS2's
           # vulkan-loader package installs it; install it here if the toolchain step did not.
           $loader = Get-ChildItem -Path 'C:\msys64\ucrt64' -Filter 'vulkan-1.dll' -Recurse -File -ErrorAction SilentlyContinue |
@@ -156,8 +165,8 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value $adir
           Write-Host "vulkan loader: $($loader.FullName)"
           # Prove a Vulkan 1.3 device answers before the dump download and the installer.
-          $env:VK_ICD_FILENAMES = $icdPath
-          $env:VK_DRIVER_FILES = $icdPath
+          $env:VK_ICD_FILENAMES = $manifest
+          $env:VK_DRIVER_FILES = $manifest
           & 'C:\msys64\ucrt64\bin\clang.exe' -O1 -I 'C:\msys64\ucrt64\include' installer\hostcheck.c -o C:\mesa\hostcheck.exe
           if ($LASTEXITCODE -ne 0) { throw 'hostcheck.c did not compile' }
           $out = & C:\mesa\hostcheck.exe 2>&1 | Out-String
