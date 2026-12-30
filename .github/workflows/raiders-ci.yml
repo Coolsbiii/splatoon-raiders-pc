@@ -217,6 +217,15 @@ jobs:
             throw "installer failed with $LASTEXITCODE"
           }
           Get-ChildItem C:\spr | Select-Object Name, Length
+          foreach ($dir in 'romfs-patches-pc', 'romfs-patches-xbox') {
+            if (Test-Path "C:\spr\$dir") {
+              $n = (Get-ChildItem "C:\spr\$dir" -Recurse -File | Measure-Object).Count
+              Write-Host "$dir : $n files"
+            } else {
+              Write-Host "$dir MISSING (the prompt tool failed)"
+            }
+          }
+          if (-not (Test-Path 'C:\spr\romfs-patches-pc')) { throw 'romfs-patches-pc was not drawn: PC prompts missing' }
           $logs = Get-ChildItem 'C:\spr-temp' -Recurse -Filter '*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime
           Write-Host '--- installer logs: direct mouse camera / fixed tick ---'
           $logs | Select-Object -Last 8 | ForEach-Object { Write-Host $_.FullName }

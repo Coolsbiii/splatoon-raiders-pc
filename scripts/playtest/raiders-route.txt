@@ -1,62 +1,71 @@
 # Splatoon Raiders boot-to-mission route for scripts/playtest/run_playtest.py.
 #
 # Runs under TOTK_INPUT=none + TOTK_INPUT_SCRIPT=<this file> on a fresh profile with the fixed step
-# (game time = frames/60). Times are milliseconds of the world clock; a "wait file <name>" line
-# holds every line after it until the game opens that file (a screen's music or archive, named
-# from the TOTK_TRACE=fs log of a probe run), then the lines after it keep their spacing from it.
+# (world clock = frames/60, so timings land at the same game time every run). Times are
+# milliseconds of the world clock. Every line that lands is logged and reported in
+# playtest/report.txt; the series pictures (TOTK_SHOTS, every 10 s) are copied to shots/rNN-<step>.png.
 #
-# "# step <name>" opens a report row in playtest/report.txt. Switch button names are the script's
-# own: A confirms, B cancels, ZR fires, RSTICK aims.
+# What the screens are, from the first run's pictures (raiders-playtest release, 0.6.0+98e92fc):
+#   - a fresh profile reaches "Select a difficulty" (Tourist / Raider / Survivalist) by about 10 s;
+#   - A there opens "Start on this difficulty?" with the cursor on "Go back" (left);
+#   - RIGHT moves the cursor to "Start", A starts the game (before, repeated A bounced between the
+#     difficulty screen and the dialog forever).
+# After Start the game loads the opening, character creation and the camp: A taps spaced wide
+# advance dialogue / accept the default look, then the route walks, aims both stick axes, fires
+# and walks on.
 #
-# v1: timed presses only (no fs names yet; a probe run names the screens, then the waits go in).
+# "# step <name>" opens a report row. Switch button names are the script's own.
 
-# step title
-@15000 A 150
-@20000 A 150
+# step boot-to-difficulty
+@12000 A 150
 
-# step new-game
-@26000 A 150
-@31000 A 150
+# step difficulty-confirm (cursor starts on Go back; RIGHT moves it to Start)
+@14500 RIGHT 150
+@16500 A 150
 
-# step difficulty
-@36000 A 150
-
-# step opening-cutscene
-@42000 A 150
-@45000 A 150
-@48000 A 150
+# step opening-cutscene (A advances or skips; wide spacing lets loads finish on a slow renderer)
+@28000 A 150
+@34000 A 150
+@40000 A 150
+@46000 A 150
 @52000 A 150
-@56000 A 150
-@60000 A 150
+@58000 A 150
 @64000 A 150
-@68000 A 150
-@72000 A 150
-
-# step character-creator
+@70000 A 150
+@76000 A 150
 @82000 A 150
-@86000 A 150
+
+# step character-creator (accept the default look)
 @90000 A 150
-@94000 A 150
-@98000 A 150
+@96000 A 150
 @102000 A 150
+@108000 A 150
+@114000 A 150
+@120000 A 150
+@126000 A 150
+@132000 A 150
 
 # step hub
-@115000 A 150
-@122000 A 150
+@146000 A 150
+@154000 A 150
 
 # step walk
-@130000 LSTICK 0 30000 2000
-@134000 LSTICK 0 30000 1500
+@162000 LSTICK 0 30000 3000
+@168000 LSTICK 0 30000 2500
 
 # step enter-mission
-@142000 A 150
-@147000 A 150
-@152000 A 150
+@176000 A 150
+@182000 A 150
+@188000 A 150
+@194000 A 150
 
 # step mission
-@160000 LSTICK 0 30000 2000
-@164000 RSTICK 12000 0 600
-@166000 ZR 300
-@169000 RSTICK 0 12000 600
-@172000 ZR 300
-@175000 LSTICK 0 30000 1500
+@204000 LSTICK 0 30000 3000
+@208000 RSTICK 12000 0 600
+@210000 ZR 300
+@213000 RSTICK 0 12000 600
+@216000 ZR 300
+@220000 LSTICK 0 30000 2500
+@226000 A 150
+@232000 ZR 300
+@238000 A 150
