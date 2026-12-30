@@ -33,7 +33,7 @@ env:
 jobs:
   build-playtest:
     runs-on: windows-latest
-    timeout-minutes: 350
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
 
@@ -135,7 +135,7 @@ jobs:
 
       - name: Fetch update 65536 (ExeFS + complete RomFS, by HTTP range)
         shell: pwsh
-        timeout-minutes: 150
+        timeout-minutes: 120
         run: python scripts/ci/fetch_dump.py --url "$env:RAIDERS_DUMP_URL" --out C:\dump
 
       - name: Install and build from the dump (upstream installer)
@@ -143,7 +143,7 @@ jobs:
         env:
           VK_ICD_FILENAMES: C:\mesa\x64\lvp_icd.x86_64.json
           VK_DRIVER_FILES: C:\mesa\x64\lvp_icd.x86_64.json
-        timeout-minutes: 300
+        timeout-minutes: 240
         run: |
           python -m installer --game raiders --exefs C:\dump\exefs --romfs C:\dump\romfs `
             --dest C:\spr --temp C:\spr-temp --jobs 4 --no-update-check
@@ -163,7 +163,7 @@ jobs:
         env:
           VK_ICD_FILENAMES: C:\mesa\x64\lvp_icd.x86_64.json
           VK_DRIVER_FILES: C:\mesa\x64\lvp_icd.x86_64.json
-        timeout-minutes: 60
+        timeout-minutes: 90
         run: |
           New-Item -ItemType Directory -Force -Path C:\playtest | Out-Null
           python scripts/playtest/run_playtest.py --install C:\spr --out C:\playtest --mode probe --seconds 60
@@ -175,7 +175,7 @@ jobs:
         env:
           VK_ICD_FILENAMES: C:\mesa\x64\lvp_icd.x86_64.json
           VK_DRIVER_FILES: C:\mesa\x64\lvp_icd.x86_64.json
-        timeout-minutes: 120
+        timeout-minutes: 130
         run: |
           python scripts/playtest/run_playtest.py --install C:\spr --out C:\playtest --mode route
 
@@ -186,7 +186,7 @@ jobs:
         env:
           VK_ICD_FILENAMES: C:\mesa\x64\lvp_icd.x86_64.json
           VK_DRIVER_FILES: C:\mesa\x64\lvp_icd.x86_64.json
-        timeout-minutes: 60
+        timeout-minutes: 45
         run: |
           python scripts/playtest/run_playtest.py --install C:\spr --out C:\playtest --mode pad --seconds 25
 
