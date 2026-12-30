@@ -1,0 +1,45 @@
+name: Raiders script lint
+
+# Fast check of the night-shift scripts (no game data, no toolchain): Python compiles, the route
+# file parses into steps, the setup PowerShell script parses. Runs in seconds on every push.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile the Python scripts
+        run: python -m py_compile scripts/ci/fetch_dump.py scripts/playtest/run_playtest.py scripts/setup/make_pc_setup.py
+
+      - name: Parse the playtest route and its runner
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, 'scripts/playtest')
+          import run_playtest as r
+          blocks = r.route_blocks(r.ROUTE)
+          assert blocks, 'route file has no # step blocks'
+          print(len(blocks), 'steps,', sum(len(lines) for _, lines in blocks), 'events')
+          print('default seconds:', r.default_seconds(r.ROUTE))
+          PY
+
+      - name: Parse the setup PowerShell script
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/setup/Setup-Raiders-PC.ps1'), [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | ForEach-Object { Write-Host $_ }; exit 1 }
+          Write-Host 'Setup-Raiders-PC.ps1 parses clean'
