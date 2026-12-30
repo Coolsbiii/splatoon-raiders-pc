@@ -1011,8 +1011,10 @@ static void tab_controls(float scale) {
     opt_slider("TOTK_STICK_DEADZONE", UI_MENU_STICK_DEADZONE, 0, 50, UI_MENU_STICK_DEADZONE_DESC, 1, "%.0f %%");
     opt_slider("TOTK_CAMERA_SENS_X", UI_MENU_CAMERA_SENS_X, 10, 300, UI_MENU_CAMERA_SENS_X_DESC, 5, "%.0f %%");
     opt_slider("TOTK_CAMERA_SENS_Y", UI_MENU_CAMERA_SENS_Y, 10, 300, UI_MENU_CAMERA_SENS_Y_DESC, 5, "%.0f %%");
-    if (!rt_game_version && !raiders()) opt_toggle("TOTK_MOUSE_CAMERA", UI_MENU_MOUSE_CAMERA, UI_MENU_MOUSE_CAMERA_DESC);
+    // Raiders' direct orbit needs the camera hooks: when a build has none, the generic mouse camera is
+    // used and this toggle is the only way to turn it on, so show it then.
     bool raw_orbit = input_raiders_available();
+    if (!rt_game_version && (!raiders() || !raw_orbit)) opt_toggle("TOTK_MOUSE_CAMERA", UI_MENU_MOUSE_CAMERA, UI_MENU_MOUSE_CAMERA_DESC);
     if (raw_orbit) opt_toggle("TOTK_MOUSE_INVERT_Y", UI_MENU_MOUSE_INVERT_Y, UI_MENU_MOUSE_INVERT_Y_DESC);
     if (!raiders() || raw_orbit) opt_slider("TOTK_MOUSE_SENS", UI_MENU_MOUSE_SENS, 0, 10, UI_MENU_MOUSE_SENS_DESC, 0.1f, "%.1f");
     binds_rows(scale);

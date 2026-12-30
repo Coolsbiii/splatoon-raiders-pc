@@ -1,0 +1,73 @@
+name: Raiders PC setup zip
+
+# Builds raiders-pc-setup-<version>.zip: the upstream SPR-Setup folder (bundled Python, llvm-mingw,
+# installer, tools, shader translator, no game data) plus Setup-Raiders-PC.ps1, spr-pc.ini, Play.bat
+# and README-PC.md, and posts it with its sha256 to the "latest" release.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: raiders-release
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # make_release.py stamps the commit into the version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - uses: astral-sh/setup-uv@v5   # make_release.py installs the installer's wheels with uv
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Check content
+        run: python tools/check_content.py
+
+      - name: Build the shader translator (no game data)
+        run: python tools/build_xlate.py
+
+      - name: Assemble the upstream setup folder
+        run: python tools/make_release.py --game raiders --zip
+
+      - name: Add the PC wrapper and pack raiders-pc-setup
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem build/release/SPR-Setup-*-windows.zip | Select-Object -First 1
+          if (-not $setup) { throw 'make_release.py wrote no SPR-Setup zip' }
+          $ver = ((Get-Content VERSION -Raw).Trim() + '+' + (git rev-parse --short=7 HEAD))
+          $out = "build/release/raiders-pc-setup-$ver.zip"
+          python scripts/setup/make_pc_setup.py --setup $setup.FullName --version $ver --out $out
+          if ($LASTEXITCODE -ne 0) { throw 'make_pc_setup.py failed' }
+          Get-Content "$out.sha256"
+
+      - name: Publish to the latest release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = Get-ChildItem build/release/raiders-pc-setup-*.zip | Sort-Object LastWriteTime | Select-Object -Last 1
+          $sha = "$($zip.FullName).sha256"
+          gh release view latest --repo "$env:GITHUB_REPOSITORY" *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create latest --repo "$env:GITHUB_REPOSITORY" --latest `
+              --title "Splatoon Raiders PC — latest setup" `
+              --notes "raiders-pc-setup-<version>.zip: one-zip setup for Splatoon Raiders PC. Unzip, run Setup-Raiders-PC.ps1 with your dump, start Play.bat. The sha256 of the zip is in the .sha256 asset. The zip carries no game data; build from your own dump."
+          }
+          gh release upload latest $zip.FullName $sha --repo "$env:GITHUB_REPOSITORY" --clobber
+          gh release edit latest --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" *> $null
+          Write-Host "published $($zip.Name) sha256 $((Get-Content $sha) -split ' ')[0]"
