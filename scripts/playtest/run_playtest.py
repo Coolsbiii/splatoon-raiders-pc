@@ -323,7 +323,7 @@ def default_seconds(route):
 def mode_probe(install, out, args):
     profile = fresh_profile(out / 'profile-probe')
     env = base_env(profile, {'TOTK_INPUT': 'none', 'TOTK_TRACE': 'fs,perf'})
-    shot = out / 'shots' / 'probe.png'
+    shot = out / 'shots' / '01-title.png'
     shot.parent.mkdir(parents=True, exist_ok=True)
     code, text, wall = run_game(install, 'probe', out, ['--seconds', args.seconds or 40, '--shot', shot,
                                                         '--profile', profile, '--exefs', install / 'exefs',
