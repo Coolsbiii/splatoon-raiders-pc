@@ -6,6 +6,11 @@ RomFS is the complete merged tree (base laid over with the update, ~46,350 files
 update's folders are extracted. The zip is read over HTTP range requests and never stored whole,
 which is what makes a 27 GB dump fit a CI runner.
 
+archive.org's servers are unreliable: the same file has come down at 2 MB/s and at 0.5 MB/s on
+different runs (and timed out past 3 hours once). This reader therefore probes every workable
+archive.org server at start, queues blocks on several workers spread over the fastest servers,
+and re-chooses per block from the measured throughput.
+
 The extracted ExeFS is checked against tools/data/expected-raiders.json (the tested update 65536):
 a dump of another version fails closed instead of building something that boots to the wrong hooks.
 
@@ -24,8 +29,10 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -33,36 +40,126 @@ from pathlib import Path
 DEFAULT_URL = 'https://archive.org/download/sr-ns-2/SR%20ns2.zip'
 EXPECTED = Path(__file__).resolve().parents[2] / 'tools' / 'data' / 'expected-raiders.json'
 EXEFS_FILES = ('main', 'main.npdm', 'rtld', 'sdk', 'subsdk0')
-BLOCK = 64 << 20            # HTTP range read size: 13 GB is about 210 requests (16 MiB was 830 and slow)
-BLOCKS_KEPT = 4             # 256 MiB of zip data in memory at most (current, next two, one spare)
-PREFETCH = 2                # blocks fetched ahead on worker threads: two connections at once
+BLOCK = 32 << 20            # HTTP range read size: 13 GB is about 420 requests
+BLOCKS_KEPT = 6             # 192 MiB of zip data in memory at most
+WORKERS = 3                 # concurrent block requests, spread over the servers
 RETRIES = 5
-CHUNK = 4 << 20
+CHUNK = 2 << 20
 MIN_ROMFS_FILES = 1000      # a RomFS with fewer entries than this is not the game tree: fail closed
 MAX_NAME = 400              # longest relative path accepted from the zip
-USER_AGENT = 'spr-dump-fetch/1.0 (github.com/Coolsbiii/splatoon-raiders-pc)'
+USER_AGENT = 'spr-dump-fetch/1.1 (github.com/Coolsbiii/splatoon-raiders-pc)'
+# Other archive.org storage nodes that hold the same item (item metadata: workable_servers).
+OTHER_HOSTS = ('ia800702.us.archive.org', 'ia600702.us.archive.org')
 
 UPDATE_RE = re.compile(r'^(?P<prefix>.*?)updates/(?P<ver>\d+)/exefs/main\.npdm$', re.IGNORECASE)
 BASE_RE = re.compile(r'^(?P<prefix>.*?)base/exefs/main\.npdm$', re.IGNORECASE)
 
 
 class HttpRangeFile(io.RawIOBase):
-    """Seekable read-only remote file over HTTP Range requests, in fixed-size cached blocks."""
+    """Seekable read-only remote file over HTTP Range requests, through the fastest of the
+    archive.org storage nodes, in fixed-size cached blocks read ahead on worker threads."""
 
-    def __init__(self, url, block=BLOCK, keep=BLOCKS_KEPT):
+    def __init__(self, url, block=BLOCK, keep=BLOCKS_KEPT, probe=True):
         super().__init__()
-        self.url, self.block, self.keep = url, block, keep
+        self.block, self.keep = block, keep
         self._pos = 0
         self._cache = collections.OrderedDict()
         self._inflight = {}
-        self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=PREFETCH, thread_name_prefix='range')
+        self._lock = threading.Lock()
+        self._stats = {}
+        self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix='range')
         self.requests = 0
         self.bytes_fetched = 0
-        self.size = self._probe()
+        self.size = self._probe(url)
+        if probe:
+            self._sample()
 
     def close(self):
         self._pool.shutdown(wait=False, cancel_futures=True)
         super().close()
+
+    def _probe(self, url):
+        req = urllib.request.Request(url, headers={'Range': 'bytes=0-0', 'User-Agent': USER_AGENT})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            resolved = r.geturl()
+            cr = r.headers.get('Content-Range', '')
+            r.read(1)
+        m = re.match(r'bytes \d+-\d+/(\d+)', cr)
+        if not m:
+            raise IOError(f'server gave no Content-Range (got {cr!r}); it may not serve ranges')
+        path = urllib.parse.urlsplit(resolved).path
+        cands = [resolved]
+        for host in OTHER_HOSTS:
+            u = f'https://{host}{path}'
+            if u not in cands:
+                cands.append(u)
+        self._stats = {u: {'speed': 0.0, 'inflight': 0, 'ok': 0, 'bytes': 0} for u in cands}
+        return int(m.group(1))
+
+    def _sample(self):
+        """One timed 8 MiB read per server: the fastest is used first and every server is
+        known to answer before the 13 GB run relies on it."""
+        n = min(self.size, 8 << 20)
+        for u in list(self._stats):
+            t0 = time.monotonic()
+            try:
+                self._fetch_one(u, 0, n - 1)
+                dt = max(0.05, time.monotonic() - t0)
+                sp = (n / 1e6) / dt
+                self._stats[u]['speed'] = sp
+                self._stats[u]['ok'] = 1
+                self._stats[u]['bytes'] = n
+                print(f'  node {urllib.parse.urlsplit(u).hostname}: {sp:.1f} MB/s', flush=True)
+            except Exception as e:  # noqa: BLE001
+                print(f'  node {urllib.parse.urlsplit(u).hostname}: failed ({e})', flush=True)
+        if not any(s['ok'] for s in self._stats.values()):
+            raise IOError('no archive.org node answered the range probe')
+        self.requests += len([s for s in self._stats.values() if s['ok']])
+        self.bytes_fetched += sum(s['bytes'] for s in self._stats.values())
+
+    def _fetch_one(self, url, start, end):
+        req = urllib.request.Request(url, headers={
+            'Range': f'bytes={start}-{end}', 'User-Agent': USER_AGENT})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            data = r.read()
+        if len(data) != end - start + 1:
+            raise IOError(f'short read: {len(data)} of {end - start + 1} bytes')
+        return data
+
+    def _get(self, start, end):
+        """bytes start..end inclusive from the least loaded fastest working node; retries."""
+        last = None
+        for attempt in range(RETRIES):
+            with self._lock:
+                live = [u for u, s in self._stats.items() if s['ok']]
+                if not live:
+                    live = list(self._stats)
+                live.sort(key=lambda u: (self._stats[u]['inflight'], -self._stats[u]['speed']))
+            for url in live:
+                with self._lock:
+                    self._stats[url]['inflight'] += 1
+                t0 = time.monotonic()
+                try:
+                    data = self._fetch_one(url, start, end)
+                except Exception as e:  # noqa: BLE001 - try the next node
+                    last = e
+                    with self._lock:
+                        self._stats[url]['inflight'] -= 1
+                        self._stats[url]['ok'] = max(0, self._stats[url]['ok'] - 1)
+                    continue
+                dt = max(0.05, time.monotonic() - t0)
+                sp = (len(data) / 1e6) / dt
+                with self._lock:
+                    s = self._stats[url]
+                    s['inflight'] -= 1
+                    s['speed'] = 0.6 * s['speed'] + 0.4 * sp
+                    s['ok'] += 1
+                    s['bytes'] += len(data)
+                    self.requests += 1
+                    self.bytes_fetched += len(data)
+                return data
+            time.sleep(min(20, 2 ** attempt))
+        raise IOError(f'range {start}-{end} failed after {RETRIES} rounds: {last}')
 
     def _future(self, index):
         fut = self._inflight.get(index)
@@ -72,37 +169,6 @@ class HttpRangeFile(io.RawIOBase):
             fut = self._pool.submit(self._get, start, end)
             self._inflight[index] = fut
         return fut
-
-    def _get(self, start, end):
-        """bytes start..end inclusive; retries every network failure with backoff."""
-        err = None
-        for attempt in range(RETRIES):
-            try:
-                req = urllib.request.Request(self.url, headers={
-                    'Range': f'bytes={start}-{end}', 'User-Agent': USER_AGENT})
-                with urllib.request.urlopen(req, timeout=180) as r:
-                    data = r.read()
-                if len(data) != end - start + 1:
-                    raise IOError(f'short read: {len(data)} of {end - start + 1} bytes')
-                self.requests += 1
-                self.bytes_fetched += len(data)
-                return data
-            except Exception as e:  # noqa: BLE001 - urllib errors all get the same retry
-                err = e
-                time.sleep(min(30, 2 ** attempt))
-        raise IOError(f'range {start}-{end} failed after {RETRIES} tries: {err}')
-
-    def _probe(self):
-        """Resolve the archive.org redirect once and read the total size from Content-Range."""
-        req = urllib.request.Request(self.url, headers={'Range': 'bytes=0-0', 'User-Agent': USER_AGENT})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            self.url = r.geturl()
-            cr = r.headers.get('Content-Range', '')
-            r.read(1)
-        m = re.match(r'bytes \d+-\d+/(\d+)', cr)
-        if not m:
-            raise IOError(f'server gave no Content-Range (got {cr!r}); it may not serve ranges')
-        return int(m.group(1))
 
     def _block(self, index):
         data = self._cache.get(index)
@@ -115,11 +181,9 @@ class HttpRangeFile(io.RawIOBase):
         self._cache[index] = data
         if len(self._cache) > self.keep:
             self._cache.popitem(last=False)
-        # While the caller inflates this block, fetch the next ones on the two workers.
-        for ahead in range(index + 1, index + 1 + PREFETCH):
+        for ahead in range(index + 1, index + 1 + WORKERS):
             if ahead * self.block < self.size and ahead not in self._cache and ahead not in self._inflight:
                 self._future(ahead)
-        # Backwards jumps drop reads queued far ahead so the dict and memory stay bounded.
         for old in [k for k in self._inflight if k < index - 1]:
             self._inflight.pop(old, None)
         return data
@@ -177,7 +241,7 @@ def safe_rel(rest):
 
 
 def find_sources(names):
-    """{base_prefix, [(prefix, version), ...]} from the zip's entry names."""
+    """(base_prefix, [(prefix, version), ...]) from the zip's entry names."""
     base_prefix, updates = None, []
     for name in names:
         n = norm(name)
@@ -207,7 +271,7 @@ def extract_tree(zf, prefix, out_dir, progress):
     """Every file under prefix into out_dir; a file already there at its size is kept.
 
     Entries are extracted in local-header order (header_offset), which is how they sit in the
-    archive, so the range reader reads the zip forward and each 64 MiB block is fetched once.
+    archive, so the range reader reads the zip forward and each block is fetched once.
     """
     target = Path(out_dir)
     files = 0
@@ -255,20 +319,14 @@ def main():
     ap.add_argument('--out', type=Path, help='output folder: <out>/exefs and <out>/romfs')
     ap.add_argument('--expected', type=Path, default=EXPECTED, help='expected-raiders.json (default: tools/data)')
     ap.add_argument('--allow-unverified', action='store_true', help='accept an ExeFS that matches no known version')
-    ap.add_argument('--url-file', type=Path, help='a text file naming the asset URL to try before --url')
-    ap.add_argument('--block-mb', type=int, default=BLOCK >> 20, help='HTTP range read size in MiB (default 64)')
+    ap.add_argument('--block-mb', type=int, default=BLOCK >> 20, help='HTTP range read size in MiB (default 32)')
     ap.add_argument('--list', action='store_true', help='print the update and base tree found and exit')
     args = ap.parse_args()
     if not args.list and not args.out:
         ap.error('--out is needed unless --list is given')
 
     expected = json.loads(args.expected.read_text(encoding='utf-8')) if args.expected.is_file() else None
-    url = args.url
-    if args.url_file and args.url_file.is_file():
-        candidate = args.url_file.read_text(encoding='utf-8').strip()
-        if candidate:
-            url = candidate
-    remote = None if args.zip else HttpRangeFile(url, block=max(1, args.block_mb) << 20)
+    remote = None if args.zip else HttpRangeFile(args.url, block=max(1, args.block_mb) << 20)
     source = zipfile.ZipFile(args.zip if args.zip else remote)
     with source as zf:
         names = [i.filename for i in zf.infolist()]
@@ -321,11 +379,11 @@ def main():
                     sys.exit(f'ExeFS has {files} files, expected {len(EXEFS_FILES)}')
                 hashes = exefs_hashes(out / 'exefs')
                 if expected and not args.allow_unverified:
-                    want = expected['exefs_sha256']
-                    if hashes != {k: want.get(k) for k in want}:
+                    want_h = expected['exefs_sha256']
+                    if hashes != {k: want_h.get(k) for k in want_h}:
                         print(f'ExeFS of update {ver} does not match {args.expected}', file=sys.stderr)
                         for k in EXEFS_FILES:
-                            print(f'  {k}: {hashes.get(k)} (want {want.get(k)})', file=sys.stderr)
+                            print(f'  {k}: {hashes.get(k)} (want {want_h.get(k)})', file=sys.stderr)
                         if tried:
                             print('earlier candidates: ' + '; '.join(tried), file=sys.stderr)
                         sys.exit('exe hash mismatch: this is not update 65536; pass --allow-unverified to build it anyway')
@@ -335,12 +393,11 @@ def main():
                 if rfiles < MIN_ROMFS_FILES:
                     sys.exit(f'RomFS has only {rfiles} files: the zip does not hold the update tree')
                 manifest = {
-                    'source': str(args.zip) if args.zip else url,
+                    'source': str(args.zip) if args.zip else args.url,
                     'base_prefix': base_prefix,
                     'update_version': ver,
                     'exefs_prefix': exefs_prefix, 'romfs_prefix': romfs_prefix,
                     'exefs_sha256': hashes, 'romfs_files': rfiles,
-                    'romfs_sha_missing': True,
                     'romfs_bytes_written': rbytes, 'resumed_files': skipped,
                     'seconds': round(time.monotonic() - t0, 1),
                 }
@@ -348,14 +405,13 @@ def main():
             else:
                 tried.append(f'{prefix}updates/{ver}/romfs: {n} files')
         if not results and base_prefix:
-            # No complete update overlay: merge base + every update romfs found, base first so updates win.
             print('no complete update RomFS: extracting the base tree, then layering updates over it', flush=True)
             extract_tree(zf, f'{base_prefix}base/exefs/', out / 'exefs', progress)
             extract_tree(zf, f'{base_prefix}base/romfs/', out / 'romfs', progress)
             for prefix, ver in reversed(updates):
                 extract_tree(zf, f'{prefix}updates/{ver}/romfs/', out / 'romfs', progress)
             hashes = exefs_hashes(out / 'exefs')
-            results.append({'source': str(args.zip) if args.zip else url, 'base_prefix': base_prefix,
+            results.append({'source': str(args.zip) if args.zip else args.url, 'base_prefix': base_prefix,
                             'update_version': None, 'exefs_sha256': hashes,
                             'romfs_files': sum(1 for _ in (out / 'romfs').rglob('*') if _.is_file())})
         if not results:
@@ -367,6 +423,8 @@ def main():
         if remote is not None:
             print(f'http range: {remote.requests} requests, {remote.bytes_fetched / 2**30:.2f} GiB fetched, '
                   f'block {remote.block >> 20} MiB', flush=True)
+            for u, s in remote._stats.items():
+                print(f'  node {urllib.parse.urlsplit(u).hostname}: {s["ok"]} blocks, last speed {s["speed"]:.1f} MB/s', flush=True)
         print(f'extracted: exefs={manifest["exefs_sha256"]}')
         print(f'romfs: {manifest["romfs_files"]} files, Shader dir present={shader}, '
               f'{time.monotonic() - t0:.0f} s total', flush=True)

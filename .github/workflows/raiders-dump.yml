@@ -1,9 +1,10 @@
 name: Raiders dump cache
 
-# Fetches the update 65536 dump from archive.org once and keeps the extracted ExeFS + RomFS as
-# the raiders-dump artifact (30 days), so raiders-ci does not spend 1-2 hours on the range
-# download on every push. Run it again (workflow_dispatch) when the artifact expired: it skips
-# the fetch while a live raiders-dump artifact exists.
+# Fetches the update 65536 dump from archive.org once and publishes the extracted ExeFS + RomFS
+# as stored zip parts (under GitHub's 2 GiB asset cap) on the raiders-dump release, so raiders-ci
+# restores the dump from GitHub instead of spending 1-5 hours on archive.org every push. Run it
+# again (workflow_dispatch) once the parts have been removed: it skips the fetch while a live
+# raiders-dump release with parts exists.
 
 on:
   workflow_dispatch:
@@ -12,8 +13,7 @@ on:
       - '.github/workflows/raiders-dump.yml'
 
 permissions:
-  contents: read
-  actions: write
+  contents: write
 
 env:
   RAIDERS_DUMP_URL: https://archive.org/download/sr-ns-2/SR%20ns2.zip
@@ -29,39 +29,54 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check for a live raiders-dump artifact
+      - name: Check for a raiders-dump release with parts
         id: probe
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $r = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=raiders-dump&per_page=10" | ConvertFrom-Json
-          $live = $r.artifacts | Where-Object { -not $_.expired } | Sort-Object created_at -Descending | Select-Object -First 1
-          if ($live) {
-            Write-Host "live raiders-dump artifact $($live.id) created $($live.created_at), $([math]::Round($live.size_in_bytes / 1GB, 2)) GiB"
+          "HAVE_DUMP=no" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $json = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/raiders-dump" 2>$null
+          if ($LASTEXITCODE -ne 0 -or -not $json) { Write-Host 'no raiders-dump release yet: will fetch the dump'; exit 0 }
+          $parts = ($json | ConvertFrom-Json).assets | Where-Object { $_.name -match '^dump-part-\d+\.zip$' }
+          if ($parts) {
+            Write-Host "raiders-dump release already has $($parts.Count) parts: nothing to do"
             "HAVE_DUMP=yes" | Out-File -FilePath $env:GITHUB_ENV -Append
           } else {
-            Write-Host 'no live raiders-dump artifact: fetching the dump'
-            "HAVE_DUMP=no" | Out-File -FilePath $env:GITHUB_ENV -Append
+            Write-Host 'raiders-dump release has no parts: will fetch the dump'
           }
 
-      - name: Fetch update 65536 from archive.org (by HTTP range)
+      - name: Fetch update 65536 from archive.org (range requests over the fastest nodes)
         if: env.HAVE_DUMP != 'yes'
         shell: pwsh
         timeout-minutes: 300
         run: python scripts/ci/fetch_dump.py --url "$env:RAIDERS_DUMP_URL" --out C:\dump
 
-      - name: Pack the dump into one stored zip
+      - name: Pack the dump into stored zip parts under 1.8 GiB
         if: env.HAVE_DUMP != 'yes'
         shell: pwsh
-        timeout-minutes: 60
-        run: python scripts/ci/zip_dump.py pack C:\dump C:\dump-cache.zip
+        timeout-minutes: 90
+        run: python scripts/ci/zip_dump.py pack-parts C:\dump C:\parts --part-mb 1800
 
-      - name: Upload the raiders-dump artifact (30 days)
+      - name: Publish the parts to the raiders-dump release
         if: env.HAVE_DUMP != 'yes'
-        uses: actions/upload-artifact@v4
-        with:
-          name: raiders-dump
-          path: C:\dump-cache.zip
-          retention-days: 30
-          compression-level: 0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        timeout-minutes: 120
+        run: |
+          gh release view raiders-dump --repo "$env:GITHUB_REPOSITORY" *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create raiders-dump --repo "$env:GITHUB_REPOSITORY" --prerelease `
+              --title "Raiders dump cache (update 65536)" `
+              --notes "Extracted ExeFS and RomFS of Splatoon Raiders update 65536 in stored zip parts, for the CI play test. Game content: for personal use only."
+          }
+          $files = Get-ChildItem C:\parts -File |
+            Where-Object { $_.Name -match '^dump-part-\d+\.zip$' -or $_.Name -eq 'dump-parts.json' } |
+            Sort-Object Name
+          foreach ($f in $files) {
+            Write-Host "uploading $($f.Name) ($([math]::Round($f.Length / 1GB, 2)) GiB)"
+            gh release upload raiders-dump $f.FullName --repo "$env:GITHUB_REPOSITORY" --clobber
+            if ($LASTEXITCODE -ne 0) { throw "upload failed for $($f.Name)" }
+          }
+          Write-Host 'raiders-dump release is ready'

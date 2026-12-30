@@ -177,29 +177,36 @@ jobs:
           & C:\mesa\hostcheck.exe 2>&1 | ForEach-Object { Write-Host $_ }
           throw 'lavapipe did not answer as a Vulkan 1.3 device'
 
-      - name: Restore the cached dump artifact when one is live
+      - name: Restore the cached dump from the raiders-dump release when present
         id: dumpcache
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           "DUMP_CACHED=no" | Out-File -FilePath $env:GITHUB_ENV -Append
-          $r = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=raiders-dump&per_page=10" | ConvertFrom-Json
-          $live = $r.artifacts | Where-Object { -not $_.expired } | Sort-Object created_at -Descending | Select-Object -First 1
-          if (-not $live) { Write-Host 'no live raiders-dump artifact yet; will fetch from archive.org'; exit 0 }
-          Write-Host "downloading raiders-dump artifact $($live.id) ($([math]::Round($live.size_in_bytes / 1GB, 2)) GiB)"
-          curl.exe -sS -L -H "Authorization: Bearer $env:GH_TOKEN" -o C:\dump-cache.zip `
-            "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($live.id)/zip"
-          if ($LASTEXITCODE -ne 0 -or -not (Test-Path C:\dump-cache.zip)) { Write-Host 'artifact download failed; will fetch'; exit 0 }
-          python scripts/ci/zip_dump.py unpack C:\dump-cache.zip C:\dump --expected tools/data/expected-raiders.json
-          if ($LASTEXITCODE -ne 0) { Write-Host 'artifact unpack failed; will fetch'; exit 0 }
-          Remove-Item C:\dump-cache.zip -Force -ErrorAction SilentlyContinue
+          $json = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/raiders-dump" 2>$null
+          if ($LASTEXITCODE -ne 0 -or -not $json) { Write-Host 'no raiders-dump release yet; will fetch from archive.org'; exit 0 }
+          $parts = ($json | ConvertFrom-Json).assets | Where-Object { $_.name -match '^dump-part-\d+\.zip$' } | Sort-Object name
+          if (-not $parts) { Write-Host 'raiders-dump release has no parts; will fetch'; exit 0 }
+          New-Item -ItemType Directory -Force -Path C:\parts | Out-Null
+          foreach ($a in $parts) {
+            $dest = Join-Path C:\parts $a.name
+            if ((Test-Path $dest) -and ((Get-Item $dest).Length -eq $a.size)) { continue }
+            Write-Host "downloading $($a.name) ($([math]::Round($a.size / 1GB, 2)) GiB)"
+            curl.exe -sS -L -o $dest $a.browser_download_url
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dest)) { Write-Host "download of $($a.name) failed; will fetch"; exit 0 }
+          }
+          $srcs = @()
+          $parts | ForEach-Object { $srcs += (Join-Path C:\parts $_.name) }
+          python scripts/ci/zip_dump.py unpack --src @srcs --dst C:\dump --expected tools/data/expected-raiders.json --remove
+          if ($LASTEXITCODE -ne 0) { Write-Host 'unpack failed; will fetch from archive.org'; exit 0 }
+          Remove-Item C:\parts -Recurse -Force -ErrorAction SilentlyContinue
           "DUMP_CACHED=yes" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Fetch update 65536 (ExeFS + complete RomFS, by HTTP range)
         if: env.DUMP_CACHED != 'yes'
         shell: pwsh
-        timeout-minutes: 220
+        timeout-minutes: 240
         run: python scripts/ci/fetch_dump.py --url "$env:RAIDERS_DUMP_URL" --out C:\dump
 
       - name: Install and build from the dump (upstream installer)
