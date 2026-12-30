@@ -17,6 +17,7 @@ Standard library only. Run from the repository root:
 """
 import argparse
 import collections
+import concurrent.futures
 import hashlib
 import io
 import json
@@ -33,7 +34,8 @@ DEFAULT_URL = 'https://archive.org/download/sr-ns-2/SR%20ns2.zip'
 EXPECTED = Path(__file__).resolve().parents[2] / 'tools' / 'data' / 'expected-raiders.json'
 EXEFS_FILES = ('main', 'main.npdm', 'rtld', 'sdk', 'subsdk0')
 BLOCK = 64 << 20            # HTTP range read size: 13 GB is about 210 requests (16 MiB was 830 and slow)
-BLOCKS_KEPT = 2             # 128 MiB of zip data in memory at most
+BLOCKS_KEPT = 4             # 256 MiB of zip data in memory at most (current, next two, one spare)
+PREFETCH = 2                # blocks fetched ahead on worker threads: two connections at once
 RETRIES = 5
 CHUNK = 4 << 20
 MIN_ROMFS_FILES = 1000      # a RomFS with fewer entries than this is not the game tree: fail closed
@@ -52,9 +54,24 @@ class HttpRangeFile(io.RawIOBase):
         self.url, self.block, self.keep = url, block, keep
         self._pos = 0
         self._cache = collections.OrderedDict()
+        self._inflight = {}
+        self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=PREFETCH, thread_name_prefix='range')
         self.requests = 0
         self.bytes_fetched = 0
         self.size = self._probe()
+
+    def close(self):
+        self._pool.shutdown(wait=False, cancel_futures=True)
+        super().close()
+
+    def _future(self, index):
+        fut = self._inflight.get(index)
+        if fut is None:
+            start = index * self.block
+            end = min(self.size, start + self.block) - 1
+            fut = self._pool.submit(self._get, start, end)
+            self._inflight[index] = fut
+        return fut
 
     def _get(self, start, end):
         """bytes start..end inclusive; retries every network failure with backoff."""
@@ -92,12 +109,19 @@ class HttpRangeFile(io.RawIOBase):
         if data is not None:
             self._cache.move_to_end(index)
             return data
-        start = index * self.block
-        end = min(self.size, start + self.block) - 1
-        data = self._get(start, end)
+        fut = self._future(index)
+        data = fut.result()
+        self._inflight.pop(index, None)
         self._cache[index] = data
         if len(self._cache) > self.keep:
             self._cache.popitem(last=False)
+        # While the caller inflates this block, fetch the next ones on the two workers.
+        for ahead in range(index + 1, index + 1 + PREFETCH):
+            if ahead * self.block < self.size and ahead not in self._cache and ahead not in self._inflight:
+                self._future(ahead)
+        # Backwards jumps drop reads queued far ahead so the dict and memory stay bounded.
+        for old in [k for k in self._inflight if k < index - 1]:
+            self._inflight.pop(old, None)
         return data
 
     def readable(self):
@@ -361,6 +385,8 @@ def main():
                 print('warning: continuing with an unverified ExeFS (experimental version)', file=sys.stderr)
             else:
                 print(f'ExeFS verified against {expected.get("display_version", "expected")}', flush=True)
+    if remote is not None:
+        remote.close()
 
 
 if __name__ == '__main__':
