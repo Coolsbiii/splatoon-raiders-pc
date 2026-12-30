@@ -1,0 +1,62 @@
+# Splatoon Raiders boot-to-mission route for scripts/playtest/run_playtest.py.
+#
+# Runs under TOTK_INPUT=none + TOTK_INPUT_SCRIPT=<this file> on a fresh profile with the fixed step
+# (game time = frames/60). Times are milliseconds of the world clock; a "wait file <name>" line
+# holds every line after it until the game opens that file (a screen's music or archive, named
+# from the TOTK_TRACE=fs log of a probe run), then the lines after it keep their spacing from it.
+#
+# "# step <name>" opens a report row in playtest/report.txt. Switch button names are the script's
+# own: A confirms, B cancels, ZR fires, RSTICK aims.
+#
+# v1: timed presses only (no fs names yet; a probe run names the screens, then the waits go in).
+
+# step title
+@15000 A 150
+@20000 A 150
+
+# step new-game
+@26000 A 150
+@31000 A 150
+
+# step difficulty
+@36000 A 150
+
+# step opening-cutscene
+@42000 A 150
+@45000 A 150
+@48000 A 150
+@52000 A 150
+@56000 A 150
+@60000 A 150
+@64000 A 150
+@68000 A 150
+@72000 A 150
+
+# step character-creator
+@82000 A 150
+@86000 A 150
+@90000 A 150
+@94000 A 150
+@98000 A 150
+@102000 A 150
+
+# step hub
+@115000 A 150
+@122000 A 150
+
+# step walk
+@130000 LSTICK 0 30000 2000
+@134000 LSTICK 0 30000 1500
+
+# step enter-mission
+@142000 A 150
+@147000 A 150
+@152000 A 150
+
+# step mission
+@160000 LSTICK 0 30000 2000
+@164000 RSTICK 12000 0 600
+@166000 ZR 300
+@169000 RSTICK 0 12000 600
+@172000 ZR 300
+@175000 LSTICK 0 30000 1500
