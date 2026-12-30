@@ -27,9 +27,10 @@ env:
   PYTHONIOENCODING: utf-8
   # Update 65536 dump on archive.org (27.2 GB zip; fetch_dump.py reads it by range requests).
   RAIDERS_DUMP_URL: https://archive.org/download/sr-ns-2/SR%20ns2.zip
-  # Software Vulkan 1.3 (lavapipe) for the GPU-less Windows runner: Mesa 26.3.3, release-msvc x64.
-  MESA_URL: https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z
-  MESA_SHA256: 13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c
+  # Software Vulkan 1.3 (lavapipe) for the GPU-less Windows runner: Mesa 26.3.3, release-mingw x64
+  # (statically linked: no MSVC runtime needed).
+  MESA_URL: https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-mingw.7z
+  MESA_SHA256: fd4038ac84d1e95b72675178c9fe02b92ae5eb8b8683d3bfe64c21704944e97e
 
 jobs:
   build-playtest:
@@ -117,27 +118,55 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
           if ($hash -ne "$env:MESA_SHA256") { throw "mesa sha256 mismatch: $hash" }
           & 'C:\Program Files\7-Zip\7z.exe' x $zip '-oC:\mesa' -y | Select-Object -Last 3
-          if (-not (Test-Path 'C:\mesa\x64\lvp_icd.x86_64.json')) { throw 'lavapipe ICD json missing' }
+          $adir = 'C:\mesa\x64'
+          if (-not (Test-Path $adir)) { throw 'C:\mesa\x64 missing after unpack' }
+          Get-ChildItem $adir | Select-Object -First 40 Name, Length
+          $icdPath = Join-Path $adir 'lvp_icd.x86_64.json'
+          if (-not (Test-Path $icdPath)) {
+            $found = Get-ChildItem $adir -Filter '*icd*.json' | Select-Object -First 1
+            if (-not $found) { throw 'no lavapipe ICD json in C:\mesa\x64' }
+            $icdPath = $found.FullName
+          }
+          # Absolute library_path: a relative .\vulkan_lvp.dll only resolves when the loader looks
+          # next to the json; the installer runs hostcheck with another working directory.
+          $lvp = Get-ChildItem $adir -Filter 'vulkan_lvp*.dll' | Select-Object -First 1
+          if (-not $lvp) { throw 'vulkan_lvp.dll missing in C:\mesa\x64' }
+          $escaped = $lvp.FullName.Replace('\', '\\')
+          $json = [regex]::Replace((Get-Content $icdPath -Raw), '"library_path"\s*:\s*"[^"]+"', '"library_path": "' + $escaped + '"')
+          Set-Content -Path $icdPath -Value $json -Encoding Ascii
+          Write-Host "ICD: $icdPath -> $($lvp.FullName)"
+          Get-Content $icdPath
           # The Vulkan loader (vulkan-1.dll) sits on PATH for hostcheck and the game. MSYS2's
           # vulkan-loader package installs it; install it here if the toolchain step did not.
           $loader = Get-ChildItem -Path 'C:\msys64\ucrt64' -Filter 'vulkan-1.dll' -Recurse -File -ErrorAction SilentlyContinue |
             Select-Object -First 1
           if (-not $loader) {
             Write-Host 'vulkan-1.dll missing under C:\msys64\ucrt64; installing mingw-w64-ucrt-x86_64-vulkan-loader'
-            & 'C:\msys64\usr\bin\bash.exe' -lc 'pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-vulkan-loader'
+            & 'C:\msys64\usr\bin\bash.exe' -lc 'pacman -Sy --needed --noconfirm mingw-w64-ucrt-x86_64-vulkan-loader'
             $loader = Get-ChildItem -Path 'C:\msys64' -Filter 'vulkan-1.dll' -Recurse -File -ErrorAction SilentlyContinue |
               Select-Object -First 1
           }
           if (-not $loader) { $loader = Get-Item 'C:\Windows\System32\vulkan-1.dll' -ErrorAction SilentlyContinue }
           if (-not $loader) {
-            Write-Host 'vulkan files under C:\msys64\ucrt64\bin:'
-            Get-ChildItem 'C:\msys64\ucrt64\bin' -ErrorAction SilentlyContinue | Where-Object Name -match 'vulkan' | Select-Object Name
+            Write-Host 'files matching vulkan under C:\msys64\ucrt64:'
+            Get-ChildItem 'C:\msys64\ucrt64' -Recurse -ErrorAction SilentlyContinue | Where-Object Name -match 'vulkan' | Select-Object -First 20 FullName
             throw 'no vulkan-1.dll found'
           }
-          Copy-Item $loader.FullName 'C:\mesa\x64\vulkan-1.dll' -Force
-          Add-Content -Path $env:GITHUB_PATH -Value 'C:\mesa\x64'
+          Copy-Item $loader.FullName (Join-Path $adir 'vulkan-1.dll') -Force
+          Add-Content -Path $env:GITHUB_PATH -Value $adir
           Write-Host "vulkan loader: $($loader.FullName)"
-          Get-ChildItem 'C:\mesa\x64' | Select-Object -First 12 Name, Length
+          # Prove a Vulkan 1.3 device answers before the dump download and the installer.
+          $env:VK_ICD_FILENAMES = $icdPath
+          $env:VK_DRIVER_FILES = $icdPath
+          & 'C:\msys64\ucrt64\bin\clang.exe' -O1 -I 'C:\msys64\ucrt64\include' installer\hostcheck.c -o C:\mesa\hostcheck.exe
+          if ($LASTEXITCODE -ne 0) { throw 'hostcheck.c did not compile' }
+          $out = & C:\mesa\hostcheck.exe 2>&1 | Out-String
+          Write-Host $out
+          if ($out -match '"api": \[1, [3-9]') { Write-Host 'lavapipe Vulkan 1.3+ device OK'; exit 0 }
+          Write-Host '--- loader debug ---'
+          $env:VK_LOADER_DEBUG = 'error,warn,driver'
+          & C:\mesa\hostcheck.exe 2>&1 | ForEach-Object { Write-Host $_ }
+          throw 'lavapipe did not answer as a Vulkan 1.3 device'
 
       - name: Restore the cached dump artifact when one is live
         id: dumpcache
