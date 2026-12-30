@@ -100,30 +100,48 @@ def run_game(install, name, out, args, env, timeout=RUN_TIMEOUT_S, input_script=
 
 
 def frame_text(text):
-    """Split a log into its interesting lines once; parsing walks these."""
-    return text.splitlines()
+    """Split a log into its interesting lines once; rt_log lines carry a '[host] ' prefix."""
+    return [line[7:] if line.startswith('[host] ') else line for line in text.splitlines()]
 
 
 def parse_perf(lines):
-    """Average fps over the perf windows and the 95th percentile of window frame times (ms)."""
+    """Perf windows from the log: [{frame, avg_ms, max_ms, fps}] plus the fps: summary lines."""
     windows = []
     for line in lines:
         m = RE_PERF.match(line)
         if m:
-            windows.append((float(m.group(2)), float(m.group(3)), float(m.group(4))))
+            windows.append({'frame': int(m.group(1)), 'avg_ms': float(m.group(2)),
+                            'max_ms': float(m.group(3)), 'fps': float(m.group(4))})
+    fps_lines = [m for m in (RE_FPS.match(l) for l in lines) if m]
+    return windows, fps_lines
+
+
+def p95_of(values):
+    if not values:
+        return None
+    times = sorted(values)
+    k = max(0, min(len(times) - 1, int(round(0.95 * (len(times) - 1)))))
+    return round(times[k], 2)
+
+
+def perf_for(windows, frame):
+    """(fps of the latest window at or before frame, p95 of those windows' frame times) from the log."""
+    upto = [w for w in windows if frame is None or w['frame'] <= frame]
+    if not upto:
+        return None, None
+    return round(upto[-1]['fps'], 1), p95_of([w['avg_ms'] for w in upto])
+
+
+def perf_overall(windows, fps_lines):
     if windows:
-        # Each perf window is 60 frames at fixed step: weight each window equally.
-        avg = sum(w[2] for w in windows) / len(windows)
-        times = sorted(w[0] for w in windows)
-        k = max(0, min(len(times) - 1, int(round(0.95 * (len(times) - 1)))))
-        return round(avg, 1), round(times[k], 2), round(max(w[1] for w in windows), 2), len(windows)
-    fps_lines = [RE_FPS.match(l) for l in lines]
-    fps_lines = [m for m in fps_lines if m]
+        avg = sum(w['fps'] for w in windows) / len(windows)
+        p95 = p95_of([w['avg_ms'] for w in windows])
+        worst = round(max(w['max_ms'] for w in windows), 2)
+        return round(avg, 1), p95, worst, len(windows)
     if fps_lines:
         frames = sum(int(m.group(1)) for m in fps_lines)
         secs = sum(float(m.group(2)) for m in fps_lines)
-        avg = frames / secs if secs else 0.0
-        return round(avg, 1), None, None, len(fps_lines)
+        return round(frames / secs if secs else 0.0, 1), None, None, len(fps_lines)
     return None, None, None, 0
 
 
@@ -210,13 +228,11 @@ def mode_route(install, out, args):
                                 timeout=args.timeout, input_script=route)
     lines = frame_text(text)
     script = parse_script(lines)
-    fps_avg, p95, worst, windows = parse_perf(lines)
+    perf_windows, fps_lines = parse_perf(lines)
+    fps_avg, p95, worst, windows = perf_overall(perf_windows, fps_lines)
     boot = next((RE_BOOT.match(l) for l in lines if RE_BOOT.match(l)), None)
     world = next((RE_WORLD.match(l) for l in lines if RE_WORLD.match(l)), None)
     shot = next((RE_SHOT.match(l) for l in lines if RE_SHOT.match(l)), None)
-    log_s = out / (args.name + '-spr.log')
-    if not log_s.is_file() and args.name != 'route':
-        log_s = out / (args.name + '-stdio.log')
 
     # One row per route block: match each expected event to its landing line in log order by kind.
     def route_key(line):
@@ -231,7 +247,7 @@ def mode_route(install, out, args):
         for j in range(pos, len(script['landed'])):
             ev = script['landed'][j]
             if ev['text'].split()[0] == want:
-                matched.setdefault(name, ev)
+                matched.setdefault(name, []).append(ev)
                 pos = j + 1
                 break
     rows = []
@@ -240,13 +256,24 @@ def mode_route(install, out, args):
                            f'frames presented {boot_frame}; world clock '
                            f'{"starts at present " + world.group(1) + " after " + world.group(2) + " s" if world else "not logged"}'))
     for name in dict.fromkeys(name for name, _ in blocks):
-        ev = matched.get(name)
-        if ev is None:
+        evs = matched.get(name, [])
+        if not evs:
             rows.append(report_row(name, None, None, None, None, 'no event landed'))
-        else:
-            note = ev.get('wait', 'landed') if 'wait' in ev else 'landed'
-            rows.append(report_row(name, ev['frame'], ev['ms'] if ev['ms'] is not None else ev.get('asked'),
-                                   None, None, ev['text'][:60] + f' ({note})'))
+            continue
+        first, last = evs[0], evs[-1]
+        kinds = []
+        for ev in evs:
+            k = ev['text'].split()[0]
+            if k not in kinds:
+                kinds.append(k)
+        wait_note = ''
+        if 'wait' in first:
+            wait_note = f'; wait {first.get("wait", "?")}: {first["text"]}'
+        step_fps, step_p95 = perf_for(perf_windows, first['frame'])
+        rows.append(report_row(name, first['frame'],
+                               last['ms'] if last['ms'] is not None else last.get('asked'),
+                               step_fps, step_p95,
+                               f'{len(evs)} landed: {",".join(kinds)}{wait_note}'))
     # Summary checks.
     problems = []
     if code != 0:
@@ -268,7 +295,8 @@ def mode_route(install, out, args):
     header = ('step\tgame_frame\tworld_ms\tfps_avg\tframetime_p95_ms\tnote\n'
               f'# run {args.name}: exit={code} wall={wall:.0f}s; perf windows={windows}; '
               f'worst window frame={worst if worst is not None else "-"} ms; '
-              f'fps avg={fps_avg if fps_avg is not None else "-"}; p95(frametime)={p95 if p95 is not None else "-"} ms\n'
+              f'fps avg={fps_avg if fps_avg is not None else "-"}; '
+              f'p95 of 60-frame window frame times={p95 if p95 is not None else "-"} ms\n'
               f'# script: {script["done"] or script["ended"] or "no summary"}; '
               f'waits: {script["waits_summary"] or "none"}\n')
     report = out / 'report.txt'

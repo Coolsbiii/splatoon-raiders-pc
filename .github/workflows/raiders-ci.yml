@@ -44,6 +44,10 @@ jobs:
           cache: pip
           cache-dependency-path: tools/requirements.txt
 
+      - name: Syntax-check the CI and playtest scripts
+        shell: pwsh
+        run: python -m py_compile scripts/ci/fetch_dump.py scripts/playtest/run_playtest.py scripts/setup/make_pc_setup.py
+
       - name: Python dependencies
         run: python -m pip install -r tools/requirements.txt
 
@@ -124,8 +128,15 @@ jobs:
         run: |
           python -m installer --game raiders --exefs C:\dump\exefs --romfs C:\dump\romfs `
             --dest C:\spr --temp C:\spr-temp --jobs 4 --no-update-check
-          if ($LASTEXITCODE -ne 0) { throw "installer failed with $LASTEXITCODE" }
+          if ($LASTEXITCODE -ne 0) {
+            Get-ChildItem C:\spr-temp\logs\*.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime |
+              Select-Object -Last 3 | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_.FullName -Tail 100 }
+            throw "installer failed with $LASTEXITCODE"
+          }
           Get-ChildItem C:\spr | Select-Object Name, Length
+          Write-Host '--- lift log: direct mouse camera / fixed tick ---'
+          Select-String -Path C:\spr-temp\logs\*.log -Pattern 'direct mouse camera|fixed tick|Raiders' -ErrorAction SilentlyContinue |
+            Select-Object -First 12 | ForEach-Object { $_.Line }
 
       - name: Play test — probe (title shot + fs trace)
         shell: pwsh
@@ -164,6 +175,10 @@ jobs:
         run: |
           if (Test-Path C:\playtest\report.txt) { Get-Content C:\playtest\report.txt }
           if (Test-Path C:\playtest\pad-record.txt) { Get-Content C:\playtest\pad-record.txt | Select-Object -First 40 }
+          if (Test-Path C:\playtest\fs-trace.txt) {
+            Write-Host '--- fs trace (first 250 opens) ---'
+            Get-Content C:\playtest\fs-trace.txt | Select-Object -First 250
+          }
           Get-PSDrive -PSProvider FileSystem | ForEach-Object {
             if ($_.Free) { "{0}: {1:N1} GiB free" -f $_.Name, ($_.Free / 1GB) }
           }
@@ -187,21 +202,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          New-Item -ItemType Directory -Force -Path C:\publish\shots, C:\publish\logs | Out-Null
+          New-Item -ItemType Directory -Force -Path C:\publish | Out-Null
           Copy-Item C:\playtest\report.txt C:\publish\ -ErrorAction SilentlyContinue
-          Copy-Item C:\playtest\shots\*.png C:\publish\shots\ -ErrorAction SilentlyContinue
-          Copy-Item C:\playtest\series\*.png C:\publish\shots\ -ErrorAction SilentlyContinue
-          Copy-Item C:\playtest\*-spr.log C:\publish\logs\ -ErrorAction SilentlyContinue
-          Get-ChildItem C:\publish -Recurse -File | ForEach-Object {
-            $zip = 'C:\publish\playtest-' + $_.Name + '.txt'
-            Copy-Item $_.FullName $zip
-          }
+          Copy-Item C:\playtest\shots\*.png C:\publish\ -ErrorAction SilentlyContinue
+          Copy-Item C:\playtest\series\*.png C:\publish\ -ErrorAction SilentlyContinue
+          Copy-Item C:\playtest\*-spr.log C:\publish\ -ErrorAction SilentlyContinue
           gh release view raiders-playtest --repo "$env:GITHUB_REPOSITORY" *> $null
           if ($LASTEXITCODE -ne 0) {
             gh release create raiders-playtest --repo "$env:GITHUB_REPOSITORY" --title "Raiders playtest evidence" `
               --notes "Screenshots and report.txt from the scripted boot-to-mission play test (game content: for personal use only)." --prerelease
           }
-          $files = Get-ChildItem C:\publish -Recurse -File | Where-Object { $_.Length -gt 0 } | Select-Object -ExpandProperty FullName
+          $files = Get-ChildItem C:\publish -File | Where-Object { $_.Length -gt 0 } | Select-Object -ExpandProperty FullName
           if ($files) { gh release upload raiders-playtest $files --repo "$env:GITHUB_REPOSITORY" --clobber }
           gh release edit raiders-playtest --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" *> $null
 
@@ -210,6 +221,15 @@ jobs:
         shell: pwsh
         run: |
           Write-Host "Route outcome: ${{ steps.route.outcome }}"
+          if (Test-Path C:\playtest\report.txt) { Get-Content C:\playtest\report.txt }
+          if (Test-Path C:\playtest\fs-trace.txt) {
+            Write-Host '--- fs trace (first 250 opens) ---'
+            Get-Content C:\playtest\fs-trace.txt | Select-Object -First 250
+          }
+          if (Test-Path C:\playtest\route-spr.log) {
+            Write-Host '--- route log tail ---'
+            Get-Content C:\playtest\route-spr.log -Tail 150
+          }
           exit 1
 
       - name: Fail if the pad route did not land
