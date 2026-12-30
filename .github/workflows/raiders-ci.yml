@@ -227,6 +227,9 @@ jobs:
             Get-Content C:\playtest\fs-trace.txt | Select-Object -First 250
           }
           if (Test-Path C:\playtest\route-spr.log) {
+            Write-Host '--- route fs opens (first 200) ---'
+            Select-String -Path C:\playtest\route-spr.log -Pattern '\[host\] fs ' | Select-Object -First 200 |
+              ForEach-Object { $_.Line }
             Write-Host '--- route log tail ---'
             Get-Content C:\playtest\route-spr.log -Tail 150
           }

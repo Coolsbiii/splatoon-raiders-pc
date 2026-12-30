@@ -46,6 +46,15 @@ cursor; click the window to capture it again. The direct mouse orbit needs the u
 installer matches them on 65536 and warns (`warn.spr_direct_mouse_unavailable`) on another version, where the
 generic mouse camera toggle is used instead (F1 > Controls > Direct mouse camera).
 
+## Controllers
+
+Xbox and PlayStation pads work through SDL3 (sign in with either, the first pad is picked up within a second;
+`pad_layout = auto` follows the pad's labels). Switch 2 controllers (Pro Controller 2, Joy-Con 2) pair over
+Bluetooth with `switch2 = 1` in `spr.ini` (hold Sync while the game runs). A controller **with** a gyro aims up
+and down with Motion Controls **On** (leave the pad still a moment at start, or use F1 > Controls > Calibrate
+gyro); a controller **without** a gyro (Xbox, or an Xbox-mode pad) aims up and down only with Motion Controls
+**Off** — the bold line at the top. Details and the USB/Zadig note are in [docs/CONTROLS-PC.md](docs/CONTROLS-PC.md).
+
 ## What is verified, and what is still open
 
 One dry line each:

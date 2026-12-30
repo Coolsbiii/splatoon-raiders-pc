@@ -1,5 +1,8 @@
 # SPR Recomp
 
+**Playing with a keyboard and mouse on your own PC: [README-PC.md](README-PC.md) has the five steps, the
+setup zip and the control table.** This README is the upstream fork's own guide.
+
 <a href="https://recomplauncher.com/game/spr-recomp-project"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 ## Dont forget to follow me on twitter for updates on futures releases ! : https://x.com/Lyriiiie
