@@ -21,6 +21,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read
 
 env:
   PYTHONIOENCODING: utf-8
@@ -46,7 +47,7 @@ jobs:
 
       - name: Syntax-check the CI and playtest scripts
         shell: pwsh
-        run: python -m py_compile scripts/ci/fetch_dump.py scripts/ci/check_ini_keys.py scripts/playtest/run_playtest.py scripts/setup/make_pc_setup.py
+        run: python -m py_compile scripts/ci/fetch_dump.py scripts/ci/zip_dump.py scripts/ci/check_ini_keys.py scripts/playtest/run_playtest.py scripts/setup/make_pc_setup.py
 
       - name: Python dependencies
         run: python -m pip install -r tools/requirements.txt
@@ -129,13 +130,29 @@ jobs:
           Write-Host "vulkan loader: $($loader.FullName)"
           Get-ChildItem 'C:\mesa\x64' | Select-Object -First 12 Name, Length
 
-      - name: Look at the dump layout
+      - name: Restore the cached dump artifact when one is live
+        id: dumpcache
         shell: pwsh
-        run: python scripts/ci/fetch_dump.py --list --url "$env:RAIDERS_DUMP_URL"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "DUMP_CACHED=no" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $r = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=raiders-dump&per_page=10" | ConvertFrom-Json
+          $live = $r.artifacts | Where-Object { -not $_.expired } | Sort-Object created_at -Descending | Select-Object -First 1
+          if (-not $live) { Write-Host 'no live raiders-dump artifact yet; will fetch from archive.org'; exit 0 }
+          Write-Host "downloading raiders-dump artifact $($live.id) ($([math]::Round($live.size_in_bytes / 1GB, 2)) GiB)"
+          curl.exe -sS -L -H "Authorization: Bearer $env:GH_TOKEN" -o C:\dump-cache.zip `
+            "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($live.id)/zip"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path C:\dump-cache.zip)) { Write-Host 'artifact download failed; will fetch'; exit 0 }
+          python scripts/ci/zip_dump.py unpack C:\dump-cache.zip C:\dump --expected tools/data/expected-raiders.json
+          if ($LASTEXITCODE -ne 0) { Write-Host 'artifact unpack failed; will fetch'; exit 0 }
+          Remove-Item C:\dump-cache.zip -Force -ErrorAction SilentlyContinue
+          "DUMP_CACHED=yes" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Fetch update 65536 (ExeFS + complete RomFS, by HTTP range)
+        if: env.DUMP_CACHED != 'yes'
         shell: pwsh
-        timeout-minutes: 120
+        timeout-minutes: 220
         run: python scripts/ci/fetch_dump.py --url "$env:RAIDERS_DUMP_URL" --out C:\dump
 
       - name: Install and build from the dump (upstream installer)

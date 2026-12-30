@@ -1,0 +1,67 @@
+name: Raiders dump cache
+
+# Fetches the update 65536 dump from archive.org once and keeps the extracted ExeFS + RomFS as
+# the raiders-dump artifact (30 days), so raiders-ci does not spend 1-2 hours on the range
+# download on every push. Run it again (workflow_dispatch) when the artifact expired: it skips
+# the fetch while a live raiders-dump artifact exists.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/raiders-dump.yml'
+
+permissions:
+  contents: read
+  actions: write
+
+env:
+  RAIDERS_DUMP_URL: https://archive.org/download/sr-ns-2/SR%20ns2.zip
+
+jobs:
+  dump:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check for a live raiders-dump artifact
+        id: probe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=raiders-dump&per_page=10" | ConvertFrom-Json
+          $live = $r.artifacts | Where-Object { -not $_.expired } | Sort-Object created_at -Descending | Select-Object -First 1
+          if ($live) {
+            Write-Host "live raiders-dump artifact $($live.id) created $($live.created_at), $([math]::Round($live.size_in_bytes / 1GB, 2)) GiB"
+            "HAVE_DUMP=yes" | Out-File -FilePath $env:GITHUB_ENV -Append
+          } else {
+            Write-Host 'no live raiders-dump artifact: fetching the dump'
+            "HAVE_DUMP=no" | Out-File -FilePath $env:GITHUB_ENV -Append
+          }
+
+      - name: Fetch update 65536 from archive.org (by HTTP range)
+        if: env.HAVE_DUMP != 'yes'
+        shell: pwsh
+        timeout-minutes: 300
+        run: python scripts/ci/fetch_dump.py --url "$env:RAIDERS_DUMP_URL" --out C:\dump
+
+      - name: Pack the dump into one stored zip
+        if: env.HAVE_DUMP != 'yes'
+        shell: pwsh
+        timeout-minutes: 60
+        run: python scripts/ci/zip_dump.py pack C:\dump C:\dump-cache.zip
+
+      - name: Upload the raiders-dump artifact (30 days)
+        if: env.HAVE_DUMP != 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: raiders-dump
+          path: C:\dump-cache.zip
+          retention-days: 30
+          compression-level: 0

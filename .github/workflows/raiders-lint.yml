@@ -22,7 +22,7 @@ jobs:
           python-version: "3.12"
 
       - name: Compile the Python scripts
-        run: python -m py_compile scripts/ci/fetch_dump.py scripts/ci/check_ini_keys.py scripts/playtest/run_playtest.py scripts/setup/make_pc_setup.py
+        run: python -m py_compile scripts/ci/fetch_dump.py scripts/ci/zip_dump.py scripts/ci/check_ini_keys.py scripts/playtest/run_playtest.py scripts/setup/make_pc_setup.py
 
       - name: Check the shipped PC defaults against runtime/cfg.c
         run: python scripts/ci/check_ini_keys.py scripts/setup/spr-pc.ini
