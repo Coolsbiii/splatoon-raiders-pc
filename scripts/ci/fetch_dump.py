@@ -32,10 +32,10 @@ from pathlib import Path
 DEFAULT_URL = 'https://archive.org/download/sr-ns-2/SR%20ns2.zip'
 EXPECTED = Path(__file__).resolve().parents[2] / 'tools' / 'data' / 'expected-raiders.json'
 EXEFS_FILES = ('main', 'main.npdm', 'rtld', 'sdk', 'subsdk0')
-BLOCK = 16 << 20            # HTTP range read size: 13 GB is about 830 requests
-BLOCKS_KEPT = 4             # 64 MiB of zip data in memory at most
+BLOCK = 64 << 20            # HTTP range read size: 13 GB is about 210 requests (16 MiB was 830 and slow)
+BLOCKS_KEPT = 2             # 128 MiB of zip data in memory at most
 RETRIES = 5
-CHUNK = 1 << 20
+CHUNK = 4 << 20
 MIN_ROMFS_FILES = 1000      # a RomFS with fewer entries than this is not the game tree: fail closed
 MAX_NAME = 400              # longest relative path accepted from the zip
 USER_AGENT = 'spr-dump-fetch/1.0 (github.com/Coolsbiii/splatoon-raiders-pc)'
@@ -52,6 +52,8 @@ class HttpRangeFile(io.RawIOBase):
         self.url, self.block, self.keep = url, block, keep
         self._pos = 0
         self._cache = collections.OrderedDict()
+        self.requests = 0
+        self.bytes_fetched = 0
         self.size = self._probe()
 
     def _get(self, start, end):
@@ -65,6 +67,8 @@ class HttpRangeFile(io.RawIOBase):
                     data = r.read()
                 if len(data) != end - start + 1:
                     raise IOError(f'short read: {len(data)} of {end - start + 1} bytes')
+                self.requests += 1
+                self.bytes_fetched += len(data)
                 return data
             except Exception as e:  # noqa: BLE001 - urllib errors all get the same retry
                 err = e
@@ -176,11 +180,16 @@ def exefs_hashes(folder):
 
 
 def extract_tree(zf, prefix, out_dir, progress):
-    """Every file under prefix into out_dir, in archive order; a file already there at its size is kept."""
+    """Every file under prefix into out_dir; a file already there at its size is kept.
+
+    Entries are extracted in local-header order (header_offset), which is how they sit in the
+    archive, so the range reader reads the zip forward and each 64 MiB block is fetched once.
+    """
     target = Path(out_dir)
     files = 0
     bytes_out = 0
     skipped = 0
+    todo = []
     for info in zf.infolist():
         name = norm(info.filename)
         if info.is_dir() or not name.startswith(prefix):
@@ -188,6 +197,9 @@ def extract_tree(zf, prefix, out_dir, progress):
         rel = safe_rel(name[len(prefix):])
         if rel is None:
             continue
+        todo.append((info.header_offset, info, rel))
+    todo.sort(key=lambda t: t[0])
+    for _, info, rel in todo:
         dest = target / rel
         if dest.is_file() and dest.stat().st_size == info.file_size:
             skipped += 1
@@ -202,8 +214,9 @@ def extract_tree(zf, prefix, out_dir, progress):
                     break
                 dst.write(buf)
         if part.stat().st_size != info.file_size:
+            got = part.stat().st_size
             part.unlink(missing_ok=True)
-            raise IOError(f'{name}: wrote {part.stat().st_size if part.exists() else 0} of {info.file_size} bytes')
+            raise IOError(f'{norm(info.filename)}: wrote {got} of {info.file_size} bytes')
         os.replace(part, dest)
         files += 1
         bytes_out += info.file_size
@@ -219,6 +232,7 @@ def main():
     ap.add_argument('--expected', type=Path, default=EXPECTED, help='expected-raiders.json (default: tools/data)')
     ap.add_argument('--allow-unverified', action='store_true', help='accept an ExeFS that matches no known version')
     ap.add_argument('--url-file', type=Path, help='a text file naming the asset URL to try before --url')
+    ap.add_argument('--block-mb', type=int, default=BLOCK >> 20, help='HTTP range read size in MiB (default 64)')
     ap.add_argument('--list', action='store_true', help='print the update and base tree found and exit')
     args = ap.parse_args()
     if not args.list and not args.out:
@@ -230,7 +244,8 @@ def main():
         candidate = args.url_file.read_text(encoding='utf-8').strip()
         if candidate:
             url = candidate
-    source = zipfile.ZipFile(args.zip) if args.zip else zipfile.ZipFile(HttpRangeFile(url))
+    remote = None if args.zip else HttpRangeFile(url, block=max(1, args.block_mb) << 20)
+    source = zipfile.ZipFile(args.zip if args.zip else remote)
     with source as zf:
         names = [i.filename for i in zf.infolist()]
         base_prefix, updates = find_sources(names)
@@ -259,9 +274,10 @@ def main():
         def progress(files, size):
             counted['files'] += 1
             counted['bytes'] += size
-            if counted['files'] - counted['shown'] >= 2000:
+            if counted['files'] - counted['shown'] >= 1000:
                 dt = time.monotonic() - counted['since']
-                print(f'  {counted["files"]} files, {counted["bytes"] / 2**20:.0f} MiB in {dt:.0f} s', flush=True)
+                print(f'  {counted["files"]} files, {counted["bytes"] / 2**20:.0f} MiB, '
+                      f'{time.monotonic() - t0:.0f} s elapsed ({dt:.0f} s since last)', flush=True)
                 counted['since'] = time.monotonic()
                 counted['shown'] = counted['files']
 
@@ -324,6 +340,9 @@ def main():
         manifest = results[0]
         (out / 'dump.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
         shader = (out / 'romfs' / 'Shader').is_dir()
+        if remote is not None:
+            print(f'http range: {remote.requests} requests, {remote.bytes_fetched / 2**30:.2f} GiB fetched, '
+                  f'block {remote.block >> 20} MiB', flush=True)
         print(f'extracted: exefs={manifest["exefs_sha256"]}')
         print(f'romfs: {manifest["romfs_files"]} files, Shader dir present={shader}, '
               f'{time.monotonic() - t0:.0f} s total', flush=True)

@@ -98,14 +98,6 @@ jobs:
             if ($_.Free) { "{0}: {1:N1} GiB free" -f $_.Name, ($_.Free / 1GB) }
           }
 
-      - name: Look at the dump layout
-        shell: pwsh
-        run: python scripts/ci/fetch_dump.py --list --url "$env:RAIDERS_DUMP_URL"
-
-      - name: Fetch update 65536 (ExeFS + complete RomFS, by HTTP range)
-        shell: pwsh
-        run: python scripts/ci/fetch_dump.py --url "$env:RAIDERS_DUMP_URL" --out C:\dump
-
       - name: Software Vulkan 1.3 (Mesa lavapipe)
         shell: pwsh
         run: |
@@ -114,10 +106,37 @@ jobs:
           Invoke-WebRequest -Uri "$env:MESA_URL" -OutFile $zip
           $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
           if ($hash -ne "$env:MESA_SHA256") { throw "mesa sha256 mismatch: $hash" }
-          & 'C:\Program Files\7-Zip\7z.exe' x $zip '-oC:\mesa' -y | Select-Object -Last 5
-          Copy-Item 'C:\msys64\ucrt64\bin\vulkan-1.dll' 'C:\mesa\x64\vulkan-1.dll'
-          Get-ChildItem 'C:\mesa\x64' | Select-Object -First 20 Name, Length
+          & 'C:\Program Files\7-Zip\7z.exe' x $zip '-oC:\mesa' -y | Select-Object -Last 3
           if (-not (Test-Path 'C:\mesa\x64\lvp_icd.x86_64.json')) { throw 'lavapipe ICD json missing' }
+          # The Vulkan loader (vulkan-1.dll) sits on PATH for hostcheck and the game. MSYS2's
+          # vulkan-loader package installs it; install it here if the toolchain step did not.
+          $loader = Get-ChildItem -Path 'C:\msys64\ucrt64' -Filter 'vulkan-1.dll' -Recurse -File -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if (-not $loader) {
+            Write-Host 'vulkan-1.dll missing under C:\msys64\ucrt64; installing mingw-w64-ucrt-x86_64-vulkan-loader'
+            & 'C:\msys64\usr\bin\bash.exe' -lc 'pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-vulkan-loader'
+            $loader = Get-ChildItem -Path 'C:\msys64' -Filter 'vulkan-1.dll' -Recurse -File -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+          }
+          if (-not $loader) { $loader = Get-Item 'C:\Windows\System32\vulkan-1.dll' -ErrorAction SilentlyContinue }
+          if (-not $loader) {
+            Write-Host 'vulkan files under C:\msys64\ucrt64\bin:'
+            Get-ChildItem 'C:\msys64\ucrt64\bin' -ErrorAction SilentlyContinue | Where-Object Name -match 'vulkan' | Select-Object Name
+            throw 'no vulkan-1.dll found'
+          }
+          Copy-Item $loader.FullName 'C:\mesa\x64\vulkan-1.dll' -Force
+          Add-Content -Path $env:GITHUB_PATH -Value 'C:\mesa\x64'
+          Write-Host "vulkan loader: $($loader.FullName)"
+          Get-ChildItem 'C:\mesa\x64' | Select-Object -First 12 Name, Length
+
+      - name: Look at the dump layout
+        shell: pwsh
+        run: python scripts/ci/fetch_dump.py --list --url "$env:RAIDERS_DUMP_URL"
+
+      - name: Fetch update 65536 (ExeFS + complete RomFS, by HTTP range)
+        shell: pwsh
+        timeout-minutes: 150
+        run: python scripts/ci/fetch_dump.py --url "$env:RAIDERS_DUMP_URL" --out C:\dump
 
       - name: Install and build from the dump (upstream installer)
         shell: pwsh
@@ -137,12 +156,14 @@ jobs:
           Write-Host '--- lift log: direct mouse camera / fixed tick ---'
           Select-String -Path C:\spr-temp\logs\*.log -Pattern 'direct mouse camera|fixed tick|Raiders' -ErrorAction SilentlyContinue |
             Select-Object -First 12 | ForEach-Object { $_.Line }
+          Copy-Item 'C:\mesa\x64\vulkan-1.dll' 'C:\spr\vulkan-1.dll' -Force
 
       - name: Play test — probe (title shot + fs trace)
         shell: pwsh
         env:
           VK_ICD_FILENAMES: C:\mesa\x64\lvp_icd.x86_64.json
           VK_DRIVER_FILES: C:\mesa\x64\lvp_icd.x86_64.json
+        timeout-minutes: 60
         run: |
           New-Item -ItemType Directory -Force -Path C:\playtest | Out-Null
           python scripts/playtest/run_playtest.py --install C:\spr --out C:\playtest --mode probe --seconds 60
@@ -215,6 +236,8 @@ jobs:
           $files = Get-ChildItem C:\publish -File | Where-Object { $_.Length -gt 0 } | Select-Object -ExpandProperty FullName
           if ($files) { gh release upload raiders-playtest $files --repo "$env:GITHUB_REPOSITORY" --clobber }
           gh release edit raiders-playtest --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" *> $null
+          if ($LASTEXITCODE -ne 0) { Write-Host 'note: the raiders-playtest tag stays where it was' }
+          $global:LASTEXITCODE = 0
 
       - name: Fail if the route did not reach the mission
         if: always() && steps.route.outcome != 'success'
