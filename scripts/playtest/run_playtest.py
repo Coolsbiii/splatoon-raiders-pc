@@ -380,6 +380,11 @@ def mode_pad(install, out, args):
     for l in rec_lines[:40]:
         print('record:', l)
     ok = code == 0 and bool(rec_lines) and script['done'] is not None and script['done'][1] == script['done'][2]
+    with open(out / 'report.txt', 'a', encoding='utf-8') as f:
+        f.write(f'\n# pad run (TOTK_TEST_PAD={pad}, TOTK_INPUT_RECORD): exit={code}; '
+                f'script={script["done"] or script["ended"]}; record lines={len(rec_lines)}\n')
+        for l in rec_lines[:12]:
+            f.write(f'# record: {l}\n')
     print('PAD PASSED' if ok else 'PAD FAILED', flush=True)
     return 0 if ok else 1
 
