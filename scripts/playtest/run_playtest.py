@@ -43,6 +43,8 @@ RE_FPS = re.compile(r'^fps: (\d+) frames in ([\d.]+) s \(([\d.]+) fps\)')
 RE_BOOT = re.compile(r'^boot: frames (\d+) presented')
 RE_WORLD = re.compile(r'^frame step: world clock starts at present (\d+), ([\d.]+) s after the guest started')
 RE_SHOT = re.compile(r'^boot: shot (.+) \((\d+)x(\d+)\)')
+# Scene packs the game opens (Pack/Scene/<name>): the proving trail of the route across screens.
+RE_SCENE = re.compile(r'^fs\s+\S+\s+@\S+\s+rom content:/Pack/Scene/(\S+)')
 
 
 def fresh_profile(path):
@@ -229,6 +231,11 @@ def mode_route(install, out, args):
     lines = frame_text(text)
     script = parse_script(lines)
     perf_windows, fps_lines = parse_perf(lines)
+    scenes = []
+    for l in lines:
+        m = RE_SCENE.match(l)
+        if m and m.group(1) not in scenes:
+            scenes.append(m.group(1))
     fps_avg, p95, worst, windows = perf_overall(perf_windows, fps_lines)
     boot = next((RE_BOOT.match(l) for l in lines if RE_BOOT.match(l)), None)
     world = next((RE_WORLD.match(l) for l in lines if RE_WORLD.match(l)), None)
@@ -304,12 +311,15 @@ def mode_route(install, out, args):
         problems.append('no shot saved')
     elif not final.is_file() or final.stat().st_size == 0:
         problems.append(f'shot file missing or empty: {final}')
+    if not any('Opening.pack' in s for s in scenes):
+        problems.append('no Opening.pack scene in the fs trace: the route never left the boot menus')
 
     header = ('step\tgame_frame\tworld_ms\tfps_avg\tframetime_p95_ms\tnote\n'
               f'# run {args.name}: exit={code} wall={wall:.0f}s; perf windows={windows}; '
               f'worst window frame={worst if worst is not None else "-"} ms; '
               f'fps avg={fps_avg if fps_avg is not None else "-"}; '
               f'p95 of 60-frame window frame times={p95 if p95 is not None else "-"} ms\n'
+              f'# scenes: {" > ".join(scenes) if scenes else "none"}\n'
               f'# script: {script["done"] or script["ended"] or "no summary"}; '
               f'waits: {script["waits_summary"] or "none"}\n')
     report = out / 'report.txt'

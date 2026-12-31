@@ -1,89 +1,98 @@
-# Splatoon Raiders boot-to-mission route for scripts/playtest/run_playtest.py.
+# Splatoon Raiders boot-to-mission route for scripts/playtest/run_playtest.py (v4).
 #
 # Runs under TOTK_INPUT=none + TOTK_INPUT_SCRIPT=<this file> on a fresh profile with the fixed step
-# (world clock = frames/60, so timings land at the same game time every run). Times are
-# milliseconds of the world clock. Every line that lands is logged and reported in
-# playtest/report.txt; the series pictures (TOTK_SHOTS, every 10 s) are copied to shots/rNN-<step>.png.
+# (world clock = frames/60). Times are milliseconds of the world clock. Every line that lands is
+# logged and reported in playtest/report.txt; the series pictures (TOTK_SHOTS, every 10 s) are copied
+# to shots/rNN-<step>.png.
 #
-# What the screens are, from the runs' pictures and logs (raiders-playtest release):
-#   - a fresh profile reaches "Select a difficulty" (Tourist / Raider / Survivalist) by about 10 s;
-#   - A there opens "Start on this difficulty?" with the cursor on "Go back" (left);
-#   - RIGHT moves the cursor to "Start", A saves and starts the opening (black auto-save notice);
-#   - the opening cutscene loads the Fld_DemoHill scene; A skips/advances (GameFAQs: Raiders skips
-#     its intro cutscenes with A) and LCLICK is the Splatoon 3 skip, so both are tapped while the
-#     scene loads, then A taps spaced wide advance dialogue and accept the default look;
-#   - after the character creator the route walks, aims both stick axes, fires and walks on.
+# The boot menus are anchored on the files the game opens (runtime/input.c wait file matches a path
+# the game opens after the wait is armed). A timed line after a "wait file" keeps its spacing from
+# that wait: the next @ time minus the wait's @ time is the delay after the file was seen. Run 24
+# showed why: when the boot slowed down the menu loaded later and the fixed @12000 A was dropped,
+# and the route bounced in the difficulty dialog for the rest of the run.
+#
+# What the screens are, from the runs' logs and pictures:
+#   - fresh profile: Pack/Scene/Boot.pack -> Pack/Scene/SelectDifficulty.pack ->
+#     Layout/Cmn_FirstSelectDifficultyMenu (the difficulty menu is up);
+#   - A opens "Start on this difficulty?" with the cursor on "Go back"; RIGHT picks "Start"; A saves
+#     and loads Pack/Scene/Opening.pack (the opening cutscene, Fld_DemoHill) - that file open is the
+#     anchor that the dialog confirm worked;
+#   - A advances / skips the opening and the character creator; LCLICK also skips;
+#   - then the route walks, aims both stick axes, fires and walks on.
 #
 # "# step <name>" opens a report row. Switch button names are the script's own.
 
-# step boot-to-difficulty
-@12000 A 150
+# step boot-to-difficulty (anchor: the difficulty menu layout is up, then 6 s of margin)
+@1000 wait file Cmn_FirstSelectDifficultyMenu 120000
+@7000 A 200
 
-# step difficulty-confirm (cursor starts on Go back; RIGHT moves it to Start)
-@14500 RIGHT 150
-@16500 A 150
+# step difficulty-confirm (dialog: RIGHT moves Go back -> Start, then A starts)
+@9000 RIGHT 200
+@10500 A 200
 
-# step opening-skip (the opening cutscene's Fld_DemoHill load is where the previous run stopped)
+# step opening-load (anchor: the opening scene starts to load; this is where the GPL runs died)
+@11000 wait file Opening.pack 90000
+@16000 A 150
+@17500 LCLICK 120
 @19000 A 150
-@19500 LCLICK 120
-@20500 A 150
-@21000 LCLICK 120
+@20500 LCLICK 120
 @22000 A 150
-@22500 LCLICK 120
-@23500 A 150
-@24000 LCLICK 120
-@25000 A 150
-@25500 LCLICK 120
-@26500 A 150
-@27000 LCLICK 120
+@24000 A 150
+@26000 LCLICK 120
 @28000 A 150
-@28500 LCLICK 120
 @30000 A 150
-@31000 A 150
-@32000 A 150
-
-# step opening-cutscene (A advances or skips; wide spacing lets loads finish on a slow renderer)
-@34000 A 150
-@40000 A 150
-@46000 A 150
-@52000 A 150
-@58000 A 150
+@33000 A 150
+@36000 A 150
+@39000 A 150
+@42000 A 150
+@45000 A 150
+@48000 A 150
+@51000 A 150
+@54000 A 150
+@57000 A 150
+@60000 A 150
 @64000 A 150
-@70000 A 150
+@68000 A 150
+@72000 A 150
 @76000 A 150
-@82000 A 150
+@80000 A 150
+@84000 A 150
+@88000 A 150
 
 # step character-creator (accept the default look)
-@90000 A 150
+@92000 A 150
 @96000 A 150
-@102000 A 150
+@100000 A 150
+@104000 A 150
 @108000 A 150
-@114000 A 150
+@112000 A 150
+@116000 A 150
 @120000 A 150
-@126000 A 150
-@132000 A 150
+@124000 A 150
+@128000 A 150
 
 # step hub
-@146000 A 150
-@154000 A 150
+@136000 A 150
+@140000 A 150
+@144000 A 150
 
 # step walk
-@162000 LSTICK 0 30000 3000
-@168000 LSTICK 0 30000 2500
+@148000 LSTICK 0 30000 3000
+@154000 LSTICK 0 30000 2500
 
 # step enter-mission
-@176000 A 150
-@182000 A 150
-@188000 A 150
-@194000 A 150
+@162000 A 150
+@166000 A 150
+@170000 A 150
+@174000 A 150
 
 # step mission
-@204000 LSTICK 0 30000 3000
-@208000 RSTICK 12000 0 600
-@210000 ZR 300
-@213000 RSTICK 0 12000 600
-@216000 ZR 300
-@220000 LSTICK 0 30000 2500
-@226000 A 150
-@232000 ZR 300
-@238000 A 150
+@180000 LSTICK 0 30000 3000
+@184000 RSTICK 12000 0 600
+@186000 ZR 300
+@189000 RSTICK 0 12000 600
+@192000 ZR 300
+@196000 LSTICK 0 30000 2500
+@200000 A 150
+@204000 ZR 300
+@208000 A 150
