@@ -3568,7 +3568,39 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
 // (vk_sync.c vk_sync_note). kind: 0 draw, 1 indirect draw, 2 dispatch, 3 indirect dispatch.
 void vk_exec_gpuprof_note(VkExec *ex, uint64_t a, uint64_t b);   // vk_exec.c
 
+// Crash breadcrumb: the last draws and dispatches the replay recorded, with their NVN 2 stage origins. A driver that
+// faults on its own thread while drawing leaves nothing in the log to say which draw was in flight; the crash handler
+// (main.c) calls vk_exec_crash_dump. One writer (the replay thread), read once on the fault.
+enum { CRASH_CRUMBS = 32 };
+typedef struct { int kind; uint64_t a, b, work, rec; } CrashCrumb;
+static CrashCrumb crumbs[CRASH_CRUMBS];
+static uint32_t crumb_seq;
+
+static void crumb_add(int kind, uint64_t a, uint64_t b, uint64_t work, uint64_t rec) {
+    crumbs[__atomic_fetch_add(&crumb_seq, 1, __ATOMIC_RELAXED) & (CRASH_CRUMBS - 1)] = (CrashCrumb){kind, a, b, work, rec};
+}
+
+void vk_exec_crash_dump(void) {
+    uint32_t n = __atomic_load_n(&crumb_seq, __ATOMIC_RELAXED), k = n < CRASH_CRUMBS ? n : CRASH_CRUMBS;
+    if (!k) return;
+    static const char *const kind_name[] = {"draw", "indirect draw", "dispatch", "indirect dispatch"};
+    rt_logf("  last %u recorded work item(s), newest last (vs/cs and fs are NVN 2 stage origins):\n", k);
+    for (uint32_t i = 0; i < k; i++) {
+        const CrashCrumb *c = &crumbs[(n - k + i) & (CRASH_CRUMBS - 1)];
+        rt_logf("    %-17s vs/cs %016llx fs %016llx work %llu at recorded %llu\n", kind_name[c->kind & 3],
+                (unsigned long long)c->a, (unsigned long long)c->b, (unsigned long long)c->work, (unsigned long long)c->rec);
+    }
+}
+
 static void note_work(const VkExec *ex, int kind, uint64_t work) {
+    {
+        const uint8_t *cc, *cd;
+        uint32_t cn;
+        int cs = kind >= 2;
+        uint64_t ca = ex->prog && find_stage(ex->prog, cs ? NVN_STAGE_CS : NVN_STAGE_VS, &cc, &cd, &cn) ? nvn2_origin(cd) : 0;
+        uint64_t cb = !cs && ex->prog && find_stage(ex->prog, NVN_STAGE_FS, &cc, &cd, &cn) ? nvn2_origin(cd) : 0;
+        crumb_add(kind, ca, cb, work, ex->recorded);
+    }
     static int prof = -1;   // DKB_GPU_PROFILE: GPU time per shader pair (vk_gpuprof.c)
     if (prof < 0) prof = getenv("DKB_GPU_PROFILE") && strcmp(getenv("DKB_GPU_PROFILE"), "0");
     if (prof && ex->prog) {

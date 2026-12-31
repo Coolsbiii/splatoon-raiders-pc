@@ -284,6 +284,7 @@ static uint64_t lifted_function(uintptr_t rip) {
 }
 
 int vk_pipeline_crash_dump(void);   // vk_pipeline.c: the pipeline this thread was building, if any
+void vk_exec_crash_dump(void);      // vk_exec_draw.c: the draws and dispatches the replay recorded last
 
 static void crash_handler(const PlatCrash *x) {
     static volatile int32_t busy;
@@ -301,6 +302,7 @@ static void crash_handler(const PlatCrash *x) {
                 (unsigned long long)x->addr);
     rt_log_raw("\n", 1);
     vk_pipeline_crash_dump();
+    vk_exec_crash_dump();
     if (x->module) {   // a driver's fault: logged; the default action follows (a core dump, as before this hook)
         flight_crash_dump();
         fflush(stderr);

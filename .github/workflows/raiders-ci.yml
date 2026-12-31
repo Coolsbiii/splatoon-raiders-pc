@@ -27,12 +27,11 @@ env:
   PYTHONIOENCODING: utf-8
   # Update 65536 dump on archive.org (27.2 GB zip; fetch_dump.py reads it by range requests).
   RAIDERS_DUMP_URL: https://archive.org/download/sr-ns-2/SR%20ns2.zip
-  # Software Vulkan 1.3 (lavapipe) for the GPU-less Windows runner: Mesa 26.2.8, release-mingw x64
-  # (statically linked: no MSVC runtime needed). 26.2.8 rather than 26.3.3: the route run on 26.3.3
-  # died inside lavapipe's JIT'ed shader code in the opening cutscene (access violation reading
-  # 0xffffffffffffffff), outside any pipeline build and on every knob tried.
-  MESA_URL: https://github.com/pal1000/mesa-dist-win/releases/download/26.2.8/mesa3d-26.2.8-release-mingw.7z
-  MESA_SHA256: cc6dd1edea51a78f6fb1061c4570a4a188a91a5f70c85dd8013f9f00bffb0bba
+  # Software Vulkan 1.3 (lavapipe) for the GPU-less Windows runner: Mesa 26.3.3, release-mingw x64
+  # (statically linked: no MSVC runtime needed). 26.2.8 was tried for the opening-cutscene crash and
+  # died identically.
+  MESA_URL: https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-mingw.7z
+  MESA_SHA256: fd4038ac84d1e95b72675178c9fe02b92ae5eb8b8683d3bfe64c21704944e97e
 
 jobs:
   build-playtest:
@@ -298,13 +297,22 @@ jobs:
           VK_DRIVER_FILES: C:\mesa\x64\lvp_icd.x86_64.json
           # lavapipe dies (access violation reading 0xffffffffffffffff in JIT'ed shader code, not on
           # a guest thread, no pipeline-build dump) at world ~27 s in the opening cutscene, after the
-          # cutscene's new shaders come up. It survives TOTK_FMZ=0, DKB_RAIDERS_UPSCALE=blit and
-          # TOTK_GPL=0; the upscaler stays a linear blit (the FSR stand-in is gone now), pipelines
-          # build plain (TOTK_GPL=0), and the NaN guard — the one fragment rewrite still on for
-          # lavapipe — is off for this run.
+          # cutscene's new shaders come up. It survives TOTK_FMZ=0, DKB_RAIDERS_UPSCALE=blit,
+          # TOTK_GPL=0, TOTK_NAN_GUARD=0 and Mesa 26.2.8. Now: the linear upscaler blit, plain
+          # pipelines, and the replay's reuse shortcuts off (shader/texture/pipeline memos, repeated
+          # descriptor and push-constant skips, descriptor templates, uniform batching, split
+          # submissions) so a stale binding cannot be what the new shaders read; the crash handler
+          # lists the last recorded draws and their stage origins (vk_exec_crash_dump).
           DKB_RAIDERS_UPSCALE: blit
           TOTK_GPL: '0'
-          TOTK_NAN_GUARD: '0'
+          TOTK_SHADER_MEMO: '0'
+          TOTK_TEX_MEMO: '0'
+          TOTK_PIPE_MEMO: '0'
+          TOTK_BIND_SKIP: '0'
+          TOTK_PUSH_SKIP: '0'
+          TOTK_DESC_TEMPLATE: '0'
+          TOTK_UB_BATCH: '0'
+          TOTK_SPLIT_DRAWS: '0'
         timeout-minutes: 130
         run: |
           python scripts/playtest/run_playtest.py --install C:\spr --out C:\playtest --mode route
