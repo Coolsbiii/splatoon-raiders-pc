@@ -5,14 +5,14 @@
 # milliseconds of the world clock. Every line that lands is logged and reported in
 # playtest/report.txt; the series pictures (TOTK_SHOTS, every 10 s) are copied to shots/rNN-<step>.png.
 #
-# What the screens are, from the first run's pictures (raiders-playtest release, 0.6.0+98e92fc):
+# What the screens are, from the runs' pictures and logs (raiders-playtest release):
 #   - a fresh profile reaches "Select a difficulty" (Tourist / Raider / Survivalist) by about 10 s;
 #   - A there opens "Start on this difficulty?" with the cursor on "Go back" (left);
-#   - RIGHT moves the cursor to "Start", A starts the game (before, repeated A bounced between the
-#     difficulty screen and the dialog forever).
-# After Start the game loads the opening, character creation and the camp: A taps spaced wide
-# advance dialogue / accept the default look, then the route walks, aims both stick axes, fires
-# and walks on.
+#   - RIGHT moves the cursor to "Start", A saves and starts the opening (black auto-save notice);
+#   - the opening cutscene loads the Fld_DemoHill scene; A skips/advances (GameFAQs: Raiders skips
+#     its intro cutscenes with A) and LCLICK is the Splatoon 3 skip, so both are tapped while the
+#     scene loads, then A taps spaced wide advance dialogue and accept the default look;
+#   - after the character creator the route walks, aims both stick axes, fires and walks on.
 #
 # "# step <name>" opens a report row. Switch button names are the script's own.
 
@@ -23,8 +23,26 @@
 @14500 RIGHT 150
 @16500 A 150
 
-# step opening-cutscene (A advances or skips; wide spacing lets loads finish on a slow renderer)
+# step opening-skip (the opening cutscene's Fld_DemoHill load is where the previous run stopped)
+@19000 A 150
+@19500 LCLICK 120
+@20500 A 150
+@21000 LCLICK 120
+@22000 A 150
+@22500 LCLICK 120
+@23500 A 150
+@24000 LCLICK 120
+@25000 A 150
+@25500 LCLICK 120
+@26500 A 150
+@27000 LCLICK 120
 @28000 A 150
+@28500 LCLICK 120
+@30000 A 150
+@31000 A 150
+@32000 A 150
+
+# step opening-cutscene (A advances or skips; wide spacing lets loads finish on a slow renderer)
 @34000 A 150
 @40000 A 150
 @46000 A 150

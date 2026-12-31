@@ -246,6 +246,14 @@ jobs:
             throw "installer failed with $LASTEXITCODE"
           }
           Get-ChildItem C:\spr | Select-Object Name, Length
+          # The same [pc] defaults the setup zip appends (Setup-Raiders-PC.ps1): prompts as keys
+          # (pad_layout = pc_prompts loads romfs-patches-pc), the mouse camera and the AMD knobs.
+          $ini = 'C:\spr\spr.ini'
+          Add-Content -Path $ini -Value ''
+          Add-Content -Path $ini -Value '# --- PC defaults (scripts/setup/spr-pc.ini) ---'
+          Get-Content 'scripts/setup/spr-pc.ini' | ForEach-Object { Add-Content -Path $ini -Value $_ }
+          Write-Host '--- spr.ini after the PC defaults ---'
+          Get-Content $ini | ForEach-Object { Write-Host $_ }
           $plogs = Get-ChildItem 'C:\spr-temp' -Recurse -Filter 'dkb_verify-*.log' -ErrorAction SilentlyContinue
           foreach ($l in $plogs) {
             Write-Host "--- prompt tool $($l.Name)"
