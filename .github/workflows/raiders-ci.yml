@@ -294,10 +294,12 @@ jobs:
         env:
           VK_ICD_FILENAMES: C:\mesa\x64\lvp_icd.x86_64.json
           VK_DRIVER_FILES: C:\mesa\x64\lvp_icd.x86_64.json
-          # Every route run crashed a few frames after the upscaler stand-in (FSR EASU compute
-          # shader, raiders_upscale.comp) first ran under lavapipe: use the documented linear
-          # blit instead (DKB_RAIDERS_UPSCALE=blit, read by vk_exec_draw.c raiders_upscale).
+          # lavapipe dies (access violation, not on a guest thread) at world ~26 s in the opening
+          # cutscene, when the cutscene's new vertex shaders come up as graphics pipeline
+          # libraries: keep the linear upscaler blit (the FSR stand-in is gone now) and build
+          # plain pipelines instead of pipeline libraries (TOTK_GPL=0).
           DKB_RAIDERS_UPSCALE: blit
+          TOTK_GPL: '0'
         timeout-minutes: 130
         run: |
           python scripts/playtest/run_playtest.py --install C:\spr --out C:\playtest --mode route
