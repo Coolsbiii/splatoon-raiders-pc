@@ -41,10 +41,10 @@ from pathlib import Path
 DEFAULT_URL = 'https://archive.org/download/sr-ns-2/SR%20ns2.zip'
 EXPECTED = Path(__file__).resolve().parents[2] / 'tools' / 'data' / 'expected-raiders.json'
 EXEFS_FILES = ('main', 'main.npdm', 'rtld', 'sdk', 'subsdk0')
-BLOCK = 32 << 20            # HTTP range read size: 13 GB is about 420 requests
-BLOCKS_KEPT = 8             # 256 MiB of zip data in memory at most
-WORKERS = 4                 # concurrent block reads
-HEDGE_S = 12.0              # ask the next server when a block has not come back after this
+BLOCK = 16 << 20            # HTTP range read size: 13 GB is about 840 requests
+BLOCKS_KEPT = 24            # 384 MiB of zip data in memory at most
+WORKERS = 12                # concurrent block reads: archive.org gives each connection well under 1 MB/s
+HEDGE_S = 10.0              # ask the next server when a block has not come back after this
 RETRIES = 5
 CHUNK = 2 << 20
 MIN_ROMFS_FILES = 1000      # a RomFS with fewer entries than this is not the game tree: fail closed
