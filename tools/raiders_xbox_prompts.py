@@ -23,7 +23,72 @@ Input: the loose RomFS folder the game runs from (--romfs). Output: <out>/<path>
 reads it. Run with .venv-py314 (compression.zstd).
 """
 import argparse
-import compression.zstd as zstd
+try:   # Python 3.14: the stdlib module these tools are written for
+    import compression.zstd as zstd
+except ImportError:   # the dev installer's Python 3.12: tools/requirements.txt's zstandard answers the same calls
+    import zstandard as _zstandard
+
+    class _FrameInfo:
+        def __init__(self, params):
+            self.dictionary_id = params.dict_id or None
+            self.decompressed_size = params.content_size
+
+    class _ZstdDecompressor:
+        """The compression.zstd streaming decompressor calls raiders_pc_prompts.read makes (PEP 784:
+        decompress(data, max_length), eof, needs_input) over zstandard's decompressobj()."""
+
+        def __init__(self):
+            self._obj = _zstandard.ZstdDecompressor().decompressobj()
+
+        @property
+        def eof(self):
+            return self._obj.eof or bool(self._obj.unused_data)
+
+        @property
+        def needs_input(self):
+            return True
+
+        def decompress(self, data, max_length=None):
+            return self._obj.decompress(data) if data else b''
+
+    class _ZstdCompressor:
+        """compression.zstd's chunked ZstdCompressor, collected and written as one frame (with its content
+        size, as the game's files carry it) when the flushes finish."""
+        CONTINUE, FLUSH_FRAME = 0, 1
+
+        def __init__(self, level=3):
+            self.level, self._data = level, bytearray()
+
+        def set_pledged_input_size(self, size):
+            pass
+
+        def compress(self, data, mode=0):
+            self._data += bytes(data)
+            if mode == self.CONTINUE:
+                return b''
+            out = _zstandard.ZstdCompressor(level=self.level).compress(bytes(self._data))
+            self._data.clear()
+            return out
+
+    class _ZstdCompat:
+        ZstdDecompressor = _ZstdDecompressor
+        ZstdCompressor = _ZstdCompressor
+
+        @staticmethod
+        def get_frame_info(data):
+            return _FrameInfo(_zstandard.get_frame_parameters(data))
+
+        @staticmethod
+        def decompress(data):
+            size = _zstandard.get_frame_parameters(data).content_size
+            return _zstandard.ZstdDecompressor().decompress(
+                data, max_output_size=size if size and size > 0 else 1 << 31)
+
+        @staticmethod
+        def compress(data, level=3):
+            return _zstandard.ZstdCompressor(level=level).compress(bytes(data))
+
+    zstd = _ZstdCompat()
 import hashlib
 import json
 import re

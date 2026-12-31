@@ -246,6 +246,11 @@ jobs:
             throw "installer failed with $LASTEXITCODE"
           }
           Get-ChildItem C:\spr | Select-Object Name, Length
+          $plogs = Get-ChildItem 'C:\spr-temp' -Recurse -Filter 'dkb_verify-*.log' -ErrorAction SilentlyContinue
+          foreach ($l in $plogs) {
+            Write-Host "--- prompt tool $($l.Name)"
+            Get-Content $l.FullName -Tail 25 | ForEach-Object { Write-Host $_ }
+          }
           foreach ($dir in 'romfs-patches-pc', 'romfs-patches-xbox') {
             if (Test-Path "C:\spr\$dir") {
               $n = (Get-ChildItem "C:\spr\$dir" -Recurse -File | Measure-Object).Count

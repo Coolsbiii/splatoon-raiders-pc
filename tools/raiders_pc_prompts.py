@@ -33,7 +33,12 @@ Without arguments it draws for the game (runtime/romfs.c romfs_prompts_follow, w
 changed and writes the install folder, the RomFS folder and the style on its stdin, a line each): see follow.
 """
 import argparse
-import compression.zstd as zstd
+try:
+    import compression.zstd as zstd
+except ImportError:   # Python 3.12 (the dev installer): raiders_xbox_prompts' zstandard-backed fallback
+    import raiders_xbox_prompts as _xbox
+
+    zstd = _xbox.zstd
 import hashlib
 import json
 import os

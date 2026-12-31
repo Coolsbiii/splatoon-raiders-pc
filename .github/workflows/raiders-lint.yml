@@ -27,6 +27,37 @@ jobs:
       - name: Check the shipped PC defaults against runtime/cfg.c
         run: python scripts/ci/check_ini_keys.py scripts/setup/spr-pc.ini
 
+      - name: Round-trip the prompt tools' zstd fallback on Python 3.12
+        run: |
+          python -m pip install --quiet fonttools==4.68.0 zstandard==0.25.0
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, 'tools')
+          import raiders_xbox_prompts as rx
+          import raiders_pc_prompts as rp   # imports compression.zstd via the fallback on 3.12
+          z = rx.zstd
+          raw = bytes(range(256)) * 4096
+          comp = z.compress(raw, level=3)
+          assert z.decompress(comp) == raw
+          info = z.get_frame_info(comp)
+          assert info.decompressed_size == len(raw) and not info.dictionary_id, info.__dict__
+          d = z.ZstdDecompressor()
+          out = bytearray()
+          for i in range(0, len(comp), 65536):
+              out += d.decompress(comp[i:i + 65536], max_length=65536)
+          assert d.eof and bytes(out) == raw, len(out)
+          c = z.ZstdCompressor(level=3)
+          c.set_pledged_input_size(len(raw))
+          frame = bytearray()
+          for i in range(0, len(raw) + 1, 1 << 20):
+              last = i + (1 << 20) > len(raw)
+              frame += c.compress(raw[i:i + (1 << 20)], c.FLUSH_FRAME if last else c.CONTINUE)
+          assert z.get_frame_info(bytes(frame)).decompressed_size == len(raw)
+          assert z.decompress(bytes(frame)) == raw
+          assert rp is not None
+          print('zstd fallback ok:', len(comp), 'bytes compressed, frame', len(frame))
+          PY
+
       - name: Parse the playtest route and its runner
         run: |
           python - <<'PY'
