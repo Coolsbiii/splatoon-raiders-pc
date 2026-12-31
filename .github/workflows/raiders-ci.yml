@@ -294,6 +294,9 @@ jobs:
         env:
           VK_ICD_FILENAMES: C:\mesa\x64\lvp_icd.x86_64.json
           VK_DRIVER_FILES: C:\mesa\x64\lvp_icd.x86_64.json
+          # lavapipe has crashed twice in the opening cutscene right after the FMZ vertex
+          # rewrite (issue #75's NVIDIA workaround): run the route without it.
+          TOTK_FMZ: '0'
         timeout-minutes: 130
         run: |
           python scripts/playtest/run_playtest.py --install C:\spr --out C:\playtest --mode route
