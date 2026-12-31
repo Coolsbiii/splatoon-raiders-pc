@@ -46,7 +46,7 @@ jobs:
             Write-Host 'raiders-dump release has no parts: will fetch the dump'
           }
 
-      - name: Fetch update 65536 from archive.org (range requests over the fastest nodes)
+      - name: Fetch update 65536 from archive.org (range requests, hedged across nodes)
         if: env.HAVE_DUMP != 'yes'
         shell: pwsh
         timeout-minutes: 300

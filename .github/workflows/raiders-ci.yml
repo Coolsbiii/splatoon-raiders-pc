@@ -185,29 +185,51 @@ jobs:
         run: |
           "DUMP_CACHED=no" | Out-File -FilePath $env:GITHUB_ENV -Append
           $json = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/raiders-dump" 2>$null
-          if ($LASTEXITCODE -ne 0 -or -not $json) { Write-Host 'no raiders-dump release yet; will fetch from archive.org'; exit 0 }
-          $parts = ($json | ConvertFrom-Json).assets | Where-Object { $_.name -match '^dump-part-\d+\.zip$' } | Sort-Object name
-          if (-not $parts) { Write-Host 'raiders-dump release has no parts; will fetch'; exit 0 }
-          New-Item -ItemType Directory -Force -Path C:\parts | Out-Null
-          foreach ($a in $parts) {
-            $dest = Join-Path C:\parts $a.name
-            if ((Test-Path $dest) -and ((Get-Item $dest).Length -eq $a.size)) { continue }
-            Write-Host "downloading $($a.name) ($([math]::Round($a.size / 1GB, 2)) GiB)"
-            curl.exe -sS -L -o $dest $a.browser_download_url
-            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dest)) { Write-Host "download of $($a.name) failed; will fetch"; exit 0 }
+          if ($LASTEXITCODE -eq 0 -and $json) {
+            $parts = ($json | ConvertFrom-Json).assets | Where-Object { $_.name -match '^dump-part-\d+\.zip$' } | Sort-Object name
+            if ($parts) {
+              New-Item -ItemType Directory -Force -Path C:\parts | Out-Null
+              foreach ($a in $parts) {
+                $dest = Join-Path C:\parts $a.name
+                if ((Test-Path $dest) -and ((Get-Item $dest).Length -eq $a.size)) { continue }
+                Write-Host "downloading $($a.name) ($([math]::Round($a.size / 1GB, 2)) GiB)"
+                curl.exe -sS -L -o $dest $a.browser_download_url
+                if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dest)) { Write-Host "download of $($a.name) failed; will fetch"; exit 0 }
+              }
+              $srcs = @()
+              $parts | ForEach-Object { $srcs += (Join-Path C:\parts $_.name) }
+              python scripts/ci/zip_dump.py unpack --src @srcs --dst C:\dump --expected tools/data/expected-raiders.json --remove
+              if ($LASTEXITCODE -eq 0) {
+                Remove-Item C:\parts -Recurse -Force -ErrorAction SilentlyContinue
+                "DUMP_CACHED=yes" | Out-File -FilePath $env:GITHUB_ENV -Append
+                exit 0
+              }
+              Write-Host 'unpack failed; will fetch from archive.org'
+            }
           }
-          $srcs = @()
-          $parts | ForEach-Object { $srcs += (Join-Path C:\parts $_.name) }
-          python scripts/ci/zip_dump.py unpack --src @srcs --dst C:\dump --expected tools/data/expected-raiders.json --remove
-          if ($LASTEXITCODE -ne 0) { Write-Host 'unpack failed; will fetch from archive.org'; exit 0 }
-          Remove-Item C:\parts -Recurse -Force -ErrorAction SilentlyContinue
-          "DUMP_CACHED=yes" | Out-File -FilePath $env:GITHUB_ENV -Append
+          # No parts yet: do not race the dump-cache workflow for archive.org's few MB/s.
+          $runs = gh api "repos/$env:GITHUB_REPOSITORY/actions/workflows/raiders-dump.yml/runs?per_page=5" 2>$null
+          if ($LASTEXITCODE -eq 0 -and $runs) {
+            $active = ($runs | ConvertFrom-Json).workflow_runs |
+              Where-Object { $_.status -in 'in_progress', 'queued', 'waiting', 'requested' } | Select-Object -First 1
+            if ($active) {
+              Write-Host "the raiders-dump workflow is building the cache (run $($active.id), $($active.status)); this run skips the fetch"
+              "DUMP_PENDING=yes" | Out-File -FilePath $env:GITHUB_ENV -Append
+            }
+          }
 
       - name: Fetch update 65536 (ExeFS + complete RomFS, by HTTP range)
-        if: env.DUMP_CACHED != 'yes'
+        if: env.DUMP_CACHED != 'yes' && env.DUMP_PENDING != 'yes'
         shell: pwsh
         timeout-minutes: 240
         run: python scripts/ci/fetch_dump.py --url "$env:RAIDERS_DUMP_URL" --out C:\dump
+
+      - name: Stop when the dump cache is still being built
+        if: env.DUMP_PENDING == 'yes'
+        shell: pwsh
+        run: |
+          Write-Host 'The raiders-dump workflow is still fetching the dump; rerun this job once its release has the parts.'
+          exit 1
 
       - name: Install and build from the dump (upstream installer)
         shell: pwsh

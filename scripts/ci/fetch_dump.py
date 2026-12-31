@@ -8,8 +8,8 @@ which is what makes a 27 GB dump fit a CI runner.
 
 archive.org's servers are unreliable: the same file has come down at 2 MB/s and at 0.5 MB/s on
 different runs (and timed out past 3 hours once). This reader therefore probes every workable
-archive.org server at start, queues blocks on several workers spread over the fastest servers,
-and re-chooses per block from the measured throughput.
+archive.org server at start, reads blocks ahead on worker threads and, when the best server is
+slow to answer a block, asks the others in parallel and keeps the first complete reply.
 
 The extracted ExeFS is checked against tools/data/expected-raiders.json (the tested update 65536):
 a dump of another version fails closed instead of building something that boots to the wrong hooks.
@@ -27,6 +27,7 @@ import hashlib
 import io
 import json
 import os
+import queue
 import re
 import sys
 import threading
@@ -41,8 +42,9 @@ DEFAULT_URL = 'https://archive.org/download/sr-ns-2/SR%20ns2.zip'
 EXPECTED = Path(__file__).resolve().parents[2] / 'tools' / 'data' / 'expected-raiders.json'
 EXEFS_FILES = ('main', 'main.npdm', 'rtld', 'sdk', 'subsdk0')
 BLOCK = 32 << 20            # HTTP range read size: 13 GB is about 420 requests
-BLOCKS_KEPT = 6             # 192 MiB of zip data in memory at most
-WORKERS = 3                 # concurrent block requests, spread over the servers
+BLOCKS_KEPT = 8             # 256 MiB of zip data in memory at most
+WORKERS = 4                 # concurrent block reads
+HEDGE_S = 12.0              # ask the next server when a block has not come back after this
 RETRIES = 5
 CHUNK = 2 << 20
 MIN_ROMFS_FILES = 1000      # a RomFS with fewer entries than this is not the game tree: fail closed
@@ -127,7 +129,9 @@ class HttpRangeFile(io.RawIOBase):
         return data
 
     def _get(self, start, end):
-        """bytes start..end inclusive from the least loaded fastest working node; retries."""
+        """bytes start..end inclusive. The best server is asked first; if it has not answered
+        within HEDGE_S the others are asked too and the first complete reply wins, so one slow
+        server cannot stall the forward-only extraction behind it."""
         last = None
         for attempt in range(RETRIES):
             with self._lock:
@@ -135,29 +139,57 @@ class HttpRangeFile(io.RawIOBase):
                 if not live:
                     live = list(self._stats)
                 live.sort(key=lambda u: (self._stats[u]['inflight'], -self._stats[u]['speed']))
-            for url in live:
-                with self._lock:
-                    self._stats[url]['inflight'] += 1
+                for u in live:
+                    self._stats[u]['inflight'] += 1
+            results = queue.Queue()
+
+            def worker(url):
                 t0 = time.monotonic()
+                data = err = None
                 try:
                     data = self._fetch_one(url, start, end)
-                except Exception as e:  # noqa: BLE001 - try the next node
-                    last = e
-                    with self._lock:
-                        self._stats[url]['inflight'] -= 1
-                        self._stats[url]['ok'] = max(0, self._stats[url]['ok'] - 1)
-                    continue
+                except Exception as e:  # noqa: BLE001 - the racing loop handles failures
+                    err = e
                 dt = max(0.05, time.monotonic() - t0)
-                sp = (len(data) / 1e6) / dt
                 with self._lock:
                     s = self._stats[url]
                     s['inflight'] -= 1
-                    s['speed'] = 0.6 * s['speed'] + 0.4 * sp
-                    s['ok'] += 1
-                    s['bytes'] += len(data)
-                    self.requests += 1
-                    self.bytes_fetched += len(data)
-                return data
+                    if err is None:
+                        s['speed'] = 0.6 * s['speed'] + 0.4 * (len(data) / 1e6) / dt
+                        s['ok'] += 1
+                        s['bytes'] += len(data)
+                        self.requests += 1
+                        self.bytes_fetched += len(data)
+                    else:
+                        s['ok'] = max(0, s['ok'] - 1)
+                results.put((url, data, err))
+
+            def launch(url):
+                threading.Thread(target=worker, args=(url,), daemon=True, name='range-req').start()
+
+            launch(live[0])
+            back = 1
+            next_hedge = time.monotonic() + HEDGE_S
+            pending = 1
+            errors = []
+            while True:
+                now = time.monotonic()
+                if back < len(live) and (now >= next_hedge or pending == 0):
+                    launch(live[back])
+                    back += 1
+                    pending += 1
+                    next_hedge = now + HEDGE_S
+                try:
+                    url, data, err = results.get(timeout=0.25)
+                except queue.Empty:
+                    continue
+                pending -= 1
+                if err is None:
+                    return data
+                errors.append(f'{urllib.parse.urlsplit(url).hostname}: {err}')
+                if pending == 0 and back >= len(live):
+                    break
+            last = '; '.join(errors) if errors else 'no server answered'
             time.sleep(min(20, 2 ** attempt))
         raise IOError(f'range {start}-{end} failed after {RETRIES} rounds: {last}')
 
