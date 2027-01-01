@@ -17,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-EXTRAS = ('Setup-Raiders-PC.ps1', 'spr-pc.ini', 'Play.bat')
+EXTRAS = ('Setup.bat', 'Setup-Wizard.ps1', 'Setup-Raiders-PC.ps1', 'spr-pc.ini', 'Play.bat')
 README = REPO / 'README-PC.md'
 ROOT = 'raiders-pc-setup'
 NEEDED = ('python/python.exe', 'SPR-Setup.exe', 'spr.ini.example')

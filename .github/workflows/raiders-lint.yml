@@ -70,10 +70,13 @@ jobs:
           print('default seconds:', r.default_seconds(r.ROUTE))
           PY
 
-      - name: Parse the setup PowerShell script
+      - name: Parse the setup PowerShell scripts
         shell: pwsh
         run: |
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/setup/Setup-Raiders-PC.ps1'), [ref]$null, [ref]$errors) | Out-Null
-          if ($errors) { $errors | ForEach-Object { Write-Host $_ }; exit 1 }
-          Write-Host 'Setup-Raiders-PC.ps1 parses clean'
+          $bad = 0
+          foreach ($f in 'scripts/setup/Setup-Raiders-PC.ps1', 'scripts/setup/Setup-Wizard.ps1') {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $bad = 1; $errors | ForEach-Object { Write-Host "$f`: $_" } } else { Write-Host "$f parses clean" }
+          }
+          if ($bad) { exit 1 }

@@ -17,16 +17,13 @@ mouse or an Xbox pad cannot aim up or down. The full control table is [docs/CONT
 1. **Unzip** `raiders-pc-setup-<version>.zip` from the
    [latest release](https://github.com/Coolsbiii/splatoon-raiders-pc/releases/latest) anywhere with space,
    e.g. `C:\RaidersPC-setup`.
-2. **Build from your dump**: open PowerShell in that folder and run
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\Setup-Raiders-PC.ps1 -Dump "D:\Dumps\SplatoonRaiders"
-   ```
-
-   `-Dump` is the folder with your dumped game (`base\` and `updates\65536\`, or `exefs\` + `romfs\`, or a
-   `.nup`). It runs the bundled upstream installer into `.\RaidersPC`: lift, compile, shader caches, keyboard
-   prompts. First install takes about 30 minutes on a 6-core CPU and needs ~6 GB free besides the dump; if it
-   stops, run the same command again and it resumes.
+2. **Set it up: double-click `Setup.bat`** in the unzipped folder. A window asks for your dump folder
+   (the one with `base\` and `updates\65536\`, or `exefs\` + `romfs\`, or a `.nup` file), then shows
+   the step it is on, a progress bar and the minutes left; when it is done the **Play** button starts
+   the game. It runs the bundled upstream installer into `.\RaidersPC`: lift, compile, shader caches,
+   keyboard prompts. First install takes about 20-30 minutes and needs ~6 GB free besides the dump; if
+   it stops, press **Retry** (or run `Setup.bat` again) and it resumes. From PowerShell the same
+   setup is `powershell -ExecutionPolicy Bypass -File .\Setup-Raiders-PC.ps1 -Dump "<dump folder>"`.
 3. **Start the game** with `RaidersPC\Play.bat`.
 4. **In the game's own Options**, set **Motion Controls** to **Off** (once; it is saved in your save).
 5. **F1** opens the PC menu (Controls, Screen, Game tabs); the controls are [docs/CONTROLS-PC.md](docs/CONTROLS-PC.md).
