@@ -74,7 +74,7 @@ jobs:
         shell: pwsh
         run: |
           $bad = 0
-          foreach ($f in 'scripts/setup/Setup-Raiders-PC.ps1', 'scripts/setup/Setup-Wizard.ps1') {
+          foreach ($f in 'scripts/setup/Setup-Raiders-PC.ps1', 'scripts/setup/Setup-Wizard.ps1', 'scripts/setup/Get-Dump.ps1') {
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$errors) | Out-Null
             if ($errors) { $bad = 1; $errors | ForEach-Object { Write-Host "$f`: $_" } } else { Write-Host "$f parses clean" }

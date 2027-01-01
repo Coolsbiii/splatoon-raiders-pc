@@ -17,7 +17,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-EXTRAS = ('Setup.bat', 'Setup-Wizard.ps1', 'Setup-Raiders-PC.ps1', 'spr-pc.ini', 'Play.bat')
+EXTRAS = ('Setup.bat', 'Setup-Wizard.ps1', 'Get-Dump.bat', 'Get-Dump.ps1', 'Setup-Raiders-PC.ps1', 'spr-pc.ini', 'Play.bat')
+# Unpacker for Get-Dump.ps1: the CI's zip_dump.py, shipped as zip_dump.py at the zip root.
+UPLOADS = {'zip_dump.py': REPO / 'scripts' / 'ci' / 'zip_dump.py'}
 README = REPO / 'README-PC.md'
 ROOT = 'raiders-pc-setup'
 NEEDED = ('python/python.exe', 'SPR-Setup.exe', 'spr.ini.example')
@@ -66,6 +68,11 @@ def main():
                 count += 1
             for name in EXTRAS:
                 p = HERE / name
+                if not p.is_file():
+                    sys.exit(f'missing {p}')
+                dst.write(p, f'{ROOT}/{name}')
+                count += 1
+            for name, p in UPLOADS.items():
                 if not p.is_file():
                     sys.exit(f'missing {p}')
                 dst.write(p, f'{ROOT}/{name}')

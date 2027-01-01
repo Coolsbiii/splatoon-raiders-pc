@@ -24,6 +24,9 @@ mouse or an Xbox pad cannot aim up or down. The full control table is [docs/CONT
    keyboard prompts. First install takes about 20-30 minutes and needs ~6 GB free besides the dump; if
    it stops, press **Retry** (or run `Setup.bat` again) and it resumes. From PowerShell the same
    setup is `powershell -ExecutionPolicy Bypass -File .\Setup-Raiders-PC.ps1 -Dump "<dump folder>"`.
+   **No game files on the PC yet?** Double-click **`Get-Dump.bat`** instead: it downloads the
+   Splatoon Raiders files (8 parts, about 13 GB, from this project's `raiders-dump` release) into
+   `parts\`, unpacks them into `RaidersDump\` and then opens the setup window on that folder.
 3. **Start the game** with `RaidersPC\Play.bat`.
 4. **In the game's own Options**, set **Motion Controls** to **Off** (once; it is saved in your save).
 5. **F1** opens the PC menu (Controls, Screen, Game tabs); the controls are [docs/CONTROLS-PC.md](docs/CONTROLS-PC.md).
