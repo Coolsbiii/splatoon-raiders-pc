@@ -312,9 +312,11 @@ jobs:
           TOTK_DESC_TEMPLATE: '0'
           TOTK_UB_BATCH: '0'
           TOTK_SPLIT_DRAWS: '0'
-          DKB_SKIP_FS: '8a0f095aef5b62f2,6a71dad467a900e1,90b41976ff3d5247,dbcae0ae19729b66,ba82609f68908743,3bbe64f7c3b4a705,6154730d7fddfaf9,fd574d2b2f9b3128,1a856d5d3d408735'
           # run 29 got past those draws and died right after the compute dispatch named last in its
-          # breadcrumb: skip that compute stage too (DKB_SKIP_CS, new in the runtime).
+          # breadcrumb; ebacb23 skips that compute stage too (DKB_SKIP_CS). Run 30 then died earlier
+          # (faulting PC ...4A53, the run 25/27 one) after a fresh set of fragment stages; their origins
+          # from its breadcrumb are appended (19 in all, the runtime's skip list now holds 32).
+          DKB_SKIP_FS: '8a0f095aef5b62f2,6a71dad467a900e1,90b41976ff3d5247,dbcae0ae19729b66,ba82609f68908743,3bbe64f7c3b4a705,6154730d7fddfaf9,fd574d2b2f9b3128,1a856d5d3d408735,2f3bc41af9e38269,da3b9c1570cb4395,f7d6e668e7612657,fc49799ffcce1a59,6a460ca062779433,7bc6220511427372,8b9e43edab6f1cd5,b49333f38ad43b88,cedbbdbdf3c3d815,a9948d1f15c1e343'
           DKB_SKIP_CS: '20ce8fa19e5349c2'
         timeout-minutes: 130
         run: |

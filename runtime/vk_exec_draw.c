@@ -3154,12 +3154,12 @@ static int raiders_skip_880(const VkExec *ex) {
 // DKB_SKIP_VS / DKB_SKIP_FS (debug only, for bisecting the device loss of #75): comma-separated 16-digit hex NVN 2
 // stage origins. A draw whose vertex (fragment) stage is listed in the matching variable is skipped, so a run that
 // stops faulting names the culprit shader. Parsed once; unset costs one flag test per draw.
-typedef struct { int n; uint64_t list[16]; } SkipList;
+typedef struct { int n; uint64_t list[32]; } SkipList;
 static int skip_listed(const VkExec *ex, int stage, SkipList *sl, const char *var, int warn, const char *msg) {
     if (sl->n < 0) {
         sl->n = 0;
         const char *e = cfg_get(var);
-        while (e && *e && sl->n < 16) {
+        while (e && *e && sl->n < 32) {
             char *end;
             uint64_t v = strtoull(e, &end, 16);
             if (end == e) break;
