@@ -31,6 +31,10 @@ mouse or an Xbox pad cannot aim up or down. The full control table is [docs/CONT
    From PowerShell the same build is
    `powershell -ExecutionPolicy Bypass -File .\Setup-Raiders-PC.ps1 -Dump "<dump folder>"`.
    (`Get-Dump.bat` opens the same window.)
+   **Controls & devices...** on the setup window opens a second window: pick what you play with
+   (keyboard + mouse, Xbox pad, PlayStation pad, Switch pad), controller motion and Switch 2
+   Bluetooth, see every button and stick direction with what it is bound to, and change any key or
+   controller button (saved to `RaidersPC\spr.ini`, the same lines the F1 menu writes).
 3. **Start the game** with `RaidersPC\Play.bat`.
 4. **In the game's own Options**, set **Motion Controls** to **Off** (once; it is saved in your save).
 5. **F1** opens the PC menu (Controls, Screen, Game tabs); the controls are [docs/CONTROLS-PC.md](docs/CONTROLS-PC.md).

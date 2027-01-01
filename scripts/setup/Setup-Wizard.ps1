@@ -48,6 +48,7 @@ $releaseUrl = 'https://github.com/Coolsbiii/splatoon-raiders-pc/releases/downloa
 $metaUrl = $releaseUrl + '/dump-parts.json'
 $apiUrl = 'https://api.github.com/repos/Coolsbiii/splatoon-raiders-pc/releases/tags/raiders-dump'
 $maxStreams = 3
+$curl = Join-Path $env:SystemRoot 'System32\curl.exe'
 
 # seconds each installer step is expected to take: the weights of the build bar and of the
 # estimate before a step reports anything (the compile step uses Ninja's counts instead)
@@ -158,8 +159,8 @@ for ($i = 0; $i -lt 3; $i++) {
 }
 
 $bar = New-Object System.Windows.Forms.ProgressBar
-$bar.Location = New-Object System.Drawing.Point(24, 298)
-$bar.Size = New-Object System.Drawing.Size(652, 26)
+$bar.Location = New-Object System.Drawing.Point(24, 300)
+$bar.Size = New-Object System.Drawing.Size(400, 26)
 $bar.Minimum = 0
 $bar.Maximum = 1000
 $form.Controls.Add($bar)
@@ -168,45 +169,51 @@ $pctLabel = New-Object System.Windows.Forms.Label
 $pctLabel.Text = 'Ready when you are.'
 $pctLabel.Font = New-Object System.Drawing.Font('Segoe UI', 10)
 $pctLabel.ForeColor = $ink
-$pctLabel.Location = New-Object System.Drawing.Point(24, 328)
-$pctLabel.Size = New-Object System.Drawing.Size(652, 24)
+$pctLabel.Location = New-Object System.Drawing.Point(24, 330)
+$pctLabel.Size = New-Object System.Drawing.Size(400, 24)
 $form.Controls.Add($pctLabel)
 
 $btnMain = New-Object System.Windows.Forms.Button
 $btnMain.Text = 'START'
-$btnMain.Font = New-Object System.Drawing.Font('Segoe UI', 14, [System.Drawing.FontStyle]::Bold)
+$btnMain.Font = New-Object System.Drawing.Font('Segoe UI', 16, [System.Drawing.FontStyle]::Bold)
 $btnMain.ForeColor = [System.Drawing.Color]::White
 $btnMain.BackColor = $green
 $btnMain.FlatStyle = 'Flat'
 $btnMain.FlatAppearance.BorderSize = 0
-$btnMain.Location = New-Object System.Drawing.Point(448, 362)
-$btnMain.Size = New-Object System.Drawing.Size(228, 54)
+$btnMain.Location = New-Object System.Drawing.Point(448, 296)
+$btnMain.Size = New-Object System.Drawing.Size(228, 68)
 $btnMain.Enabled = $false
 $form.Controls.Add($btnMain)
 
 $btnOwn = New-Object System.Windows.Forms.Button
 $btnOwn.Text = 'Use my own dump...'
-$btnOwn.Location = New-Object System.Drawing.Point(24, 374)
-$btnOwn.Size = New-Object System.Drawing.Size(160, 32)
+$btnOwn.Location = New-Object System.Drawing.Point(24, 378)
+$btnOwn.Size = New-Object System.Drawing.Size(150, 32)
 $form.Controls.Add($btnOwn)
+
+$btnControls = New-Object System.Windows.Forms.Button
+$btnControls.Text = 'Controls & devices...'
+$btnControls.Location = New-Object System.Drawing.Point(180, 378)
+$btnControls.Size = New-Object System.Drawing.Size(158, 32)
+$form.Controls.Add($btnControls)
 
 $btnLog = New-Object System.Windows.Forms.Button
 $btnLog.Text = 'Show log'
-$btnLog.Location = New-Object System.Drawing.Point(194, 374)
-$btnLog.Size = New-Object System.Drawing.Size(92, 32)
+$btnLog.Location = New-Object System.Drawing.Point(344, 378)
+$btnLog.Size = New-Object System.Drawing.Size(88, 32)
 $form.Controls.Add($btnLog)
 
 $btnFolder = New-Object System.Windows.Forms.Button
 $btnFolder.Text = 'Open folder'
-$btnFolder.Location = New-Object System.Drawing.Point(296, 374)
-$btnFolder.Size = New-Object System.Drawing.Size(104, 32)
+$btnFolder.Location = New-Object System.Drawing.Point(438, 378)
+$btnFolder.Size = New-Object System.Drawing.Size(106, 32)
 $form.Controls.Add($btnFolder)
 
 $tipLbl = New-Object System.Windows.Forms.Label
 $tipLbl.Text = 'You can close this window at any time: it keeps working. Open Setup.bat again to see where it is.'
 $tipLbl.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
 $tipLbl.ForeColor = $dim
-$tipLbl.Location = New-Object System.Drawing.Point(24, 428)
+$tipLbl.Location = New-Object System.Drawing.Point(24, 424)
 $tipLbl.Size = New-Object System.Drawing.Size(652, 24)
 $form.Controls.Add($tipLbl)
 
@@ -288,6 +295,35 @@ function Get-SavedDump {
 }
 function Save-Dump([string]$path) { Set-Content -LiteralPath $dumpMemo -Value $path -Encoding UTF8 }
 
+function Set-IniFile([string]$path, [string]$key, [string]$value) {
+    $lines = @()
+    if (Test-Path -LiteralPath $path) { $lines = @(Get-Content -LiteralPath $path) }
+    $found = $false
+    $out = @()
+    $rx = '^\s*' + [regex]::Escape($key) + '\s*='
+    foreach ($l in $lines) {
+        if ($l -match $rx) { $out += ($key + ' = ' + $value); $found = $true }
+        else { $out += $l }
+    }
+    if (-not $found) { $out += ($key + ' = ' + $value) }
+    [System.IO.File]::WriteAllLines($path, [string[]]$out, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+# controls changed before the first build wait in pending.ini; they go into spr.ini once it exists
+function Apply-PendingSettings {
+    $ini = Join-Path $dest 'spr.ini'
+    $pending = Join-Path $stateDir 'pending.ini'
+    if (-not (Test-Path -LiteralPath $ini) -or -not (Test-Path -LiteralPath $pending)) { return }
+    try {
+        foreach ($l in @(Get-Content -LiteralPath $pending)) {
+            if ($l -match '^\s*([#;A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
+                Set-IniFile $ini $Matches[1].Trim() $Matches[2].Trim()
+            }
+        }
+        Remove-Item -LiteralPath $pending -Force -ErrorAction SilentlyContinue
+    } catch { }
+}
+
 function Minutes-Text([double]$sec) {
     if ($sec -lt 50) { return 'less than a minute' }
     $m = [int][Math]::Round($sec / 60.0)
@@ -339,6 +375,12 @@ function Start-Files {
         }
     } catch { }
 
+    if (-not (Test-Path -LiteralPath $curl)) {
+        $script:phase = 'failed'
+        $script:failPhase = 'files'
+        $script:msg = 'curl.exe was not found in Windows (System32). Use "Use my own dump..." with a dump folder, or update Windows.'
+        return
+    }
     [void][System.IO.Directory]::CreateDirectory($partsDir)
     $script:dl = @{}
     $script:dlQueue = New-Object System.Collections.ArrayList
@@ -362,8 +404,8 @@ function Start-Files {
             $script:readyBytes += [double]$p.bytes
             continue
         }
-        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
-        $script:dl[$p.name] = @{ wc = $null; tmp = $tmp; final = $final; expect = $want; bytes = 0.0; done = $false; err = ''; promoted = $false }
+        # a partial .part left by an earlier run is kept: curl -C - carries on from its size
+        $script:dl[$p.name] = @{ proc = $null; tmp = $tmp; final = $final; expect = $want; promoted = $false; exit = $null }
         [void]$script:dlQueue.Add($p.name)
     }
     $script:dlShown = $script:readyBytes
@@ -372,27 +414,24 @@ function Start-Files {
 
 function Start-NextStreams {
     $active = 0
-    foreach ($k in @($script:dl.Keys)) { if ($script:dl[$k].wc) { $active++ } }
+    foreach ($k in @($script:dl.Keys)) {
+        $e = $script:dl[$k]
+        if ($e.proc -and -not $e.proc.HasExited) { $active++ }
+    }
     while ($active -lt $maxStreams -and $script:dlQueue.Count -gt 0) {
         $name = [string]$script:dlQueue[0]
         $script:dlQueue.RemoveAt(0)
         $e = $script:dl[$name]
-        $wc = New-Object System.Net.WebClient
-        $wc.Headers.Add('User-Agent', 'RaidersPC-setup')
-        $wc.add_DownloadFileCompleted({
-            param($sender, $ev)
-            $n = [string]$ev.UserState
-            if ($script:dl.ContainsKey($n)) {
-                if ($ev.Error) { $script:dl[$n].err = $ev.Error.Message }
-                $script:dl[$n].done = $true
-            }
-        })
-        $e.wc = $wc
+        $argLine = '-L --fail --silent --show-error --retry 5 --retry-delay 2 --connect-timeout 30 -C - -o "{0}" "{1}"' -f $e.tmp, ($releaseUrl + '/' + $name)
         try {
-            $wc.DownloadFileAsync([Uri]($releaseUrl + '/' + $name), $e.tmp, $name)
+            $p = Start-Process -FilePath $curl -ArgumentList $argLine -WindowStyle Hidden -PassThru
+            try { $null = $p.Handle } catch { }
+            $e.proc = $p
         } catch {
-            $e.err = $_.Exception.Message
-            $e.done = $true
+            $script:phase = 'failed'
+            $script:failPhase = 'files'
+            $script:msg = 'Could not start curl.exe: ' + $_.Exception.Message
+            return
         }
         $active++
     }
@@ -403,27 +442,32 @@ function Tick-Downloads {
     $promoted = $false
     foreach ($name in @($script:dl.Keys)) {
         $e = $script:dl[$name]
-        if ($e.done -and -not $e.promoted) {
-            $got = [double]0
-            if (Test-Path -LiteralPath $e.tmp) { $got = (Get-Item -LiteralPath $e.tmp).Length }
-            if ($e.err -eq '' -and $got -gt 0 -and ($e.expect -le 0 -or $got -eq [long]$e.expect)) {
-                Move-Item -LiteralPath $e.tmp -Destination $e.final -Force
-                $partBytes = 0.0
-                foreach ($p in $script:parts) { if ($p.name -eq $name) { $partBytes = [double]$p.bytes } }
-                $script:readyBytes += $partBytes
-                $e.promoted = $true
-                $promoted = $true
+        if (-not $e.proc -or -not $e.proc.HasExited) { continue }
+        $code = 0
+        try { $code = [int]$e.proc.ExitCode } catch { $code = 0 }
+        $got = [double]0
+        if (Test-Path -LiteralPath $e.tmp) { $got = (Get-Item -LiteralPath $e.tmp).Length }
+        if ($got -gt 0 -and ($e.expect -le 0 -or $got -eq [long]$e.expect) -and ($code -eq 0 -or $got -gt 0)) {
+            Move-Item -LiteralPath $e.tmp -Destination $e.final -Force
+            $partBytes = 0.0
+            foreach ($p in $script:parts) { if ($p.name -eq $name) { $partBytes = [double]$p.bytes } }
+            $script:readyBytes += $partBytes
+            $e.promoted = $true
+            $promoted = $true
+        } else {
+            $script:phase = 'failed'
+            $script:failPhase = 'files'
+            if ($e.expect -gt 0 -and $got -lt [long]$e.expect) {
+                $script:msg = ('{0} stopped at {1:N0} of {2:N0} MB (curl exit {3}). Press RETRY: it carries on from there.' -f $name, ($got / 1MB), ($e.expect / 1MB), $code)
             } else {
-                $script:phase = 'failed'
-                $script:failPhase = 'files'
-                if ($e.err) { $script:msg = ('Downloading {0} failed: {1} Press Retry: finished files are kept.' -f $name, $e.err) }
-                elseif ($e.expect -gt 0 -and $got -ne [long]$e.expect) { $script:msg = ('{0} stopped early ({1:N0} of {2:N0} MB). Press Retry: finished files are kept.' -f $name, ($got / 1MB), ($e.expect / 1MB)) }
-                else { $script:msg = ('Downloading {0} failed. Press Retry: finished files are kept.' -f $name) }
-                foreach ($k in @($script:dl.Keys)) {
-                    if ($script:dl.ContainsKey($k) -and $script:dl[$k].wc) { try { $script:dl[$k].wc.CancelAsync() } catch { } }
-                }
-                return
+                $script:msg = ('Downloading {0} failed (curl exit {1}). Press RETRY: finished files are kept and it carries on.' -f $name, $code)
             }
+            foreach ($k in @($script:dl.Keys)) {
+                if ($script:dl.ContainsKey($k) -and $script:dl[$k].proc -and -not $script:dl[$k].proc.HasExited) {
+                    try { $script:dl[$k].proc.Kill() } catch { }
+                }
+            }
+            return
         }
     }
     if ($promoted) {
@@ -699,6 +743,7 @@ function Tick-Build {
         $script:attachPid = 0
         Remove-Item -LiteralPath $runMemo -ErrorAction SilentlyContinue
         if ((Test-Path -LiteralPath $exe) -and ($code -eq 0 -or $script:endResult -eq 'ok')) {
+            Apply-PendingSettings
             $script:phase = 'done'
         } else {
             $script:phase = 'failed'
@@ -823,7 +868,7 @@ function Refresh-Ui {
 
 # ---------------------------------------------------------------- actions
 function Auto-Start {
-    if (Test-Path -LiteralPath $exe) { $script:phase = 'done'; return }
+    if (Test-Path -LiteralPath $exe) { Apply-PendingSettings; $script:phase = 'done'; return }
     if (Attach-Build) { return }
     $own = Get-SavedDump
     if ($own) { Start-Build $own; return }
@@ -857,6 +902,7 @@ function Pick-Dump {
 $btnMain.Add_Click({
     try {
         if ($script:phase -eq 'done') {
+            Apply-PendingSettings
             if (Test-Path -LiteralPath $playBat) { Start-Process -FilePath $playBat -WorkingDirectory $dest }
             else { Start-Process -FilePath $exe -WorkingDirectory $dest }
             $form.Close()
@@ -886,6 +932,14 @@ $btnLog.Add_Click({
         if (Test-Path -LiteralPath $errFile) { Start-Process -FilePath 'notepad.exe' -ArgumentList ('"' + $errFile + '"'); return }
         if (Test-Path -LiteralPath $getErr) { Start-Process -FilePath 'notepad.exe' -ArgumentList ('"' + $getErr + '"'); return }
         [void][System.Windows.Forms.MessageBox]::Show($form, 'No log yet.', 'Splatoon Raiders PC')
+    } catch { }
+})
+$btnControls.Add_Click({
+    try {
+        $cw = Join-Path $here 'Controls-Window.ps1'
+        if (Test-Path -LiteralPath $cw) {
+            Start-Process -FilePath 'powershell.exe' -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -File "{0}"' -f $cw)
+        }
     } catch { }
 })
 $btnFolder.Add_Click({ try { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $here + '"') } catch { } })

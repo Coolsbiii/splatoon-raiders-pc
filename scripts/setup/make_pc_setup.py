@@ -17,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-EXTRAS = ('Setup.bat', 'Setup-Wizard.ps1', 'Get-Dump.bat', 'Setup-Raiders-PC.ps1', 'spr-pc.ini', 'Play.bat')
+EXTRAS = ('Setup.bat', 'Setup-Wizard.ps1', 'Controls-Window.ps1', 'Get-Dump.bat', 'Setup-Raiders-PC.ps1', 'spr-pc.ini', 'Play.bat')
 # Unpacker for the setup window's file download: the CI's zip_dump.py, shipped as zip_dump.py at the zip root.
 UPLOADS = {'zip_dump.py': REPO / 'scripts' / 'ci' / 'zip_dump.py'}
 README = REPO / 'README-PC.md'
