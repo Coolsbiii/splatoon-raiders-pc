@@ -137,6 +137,9 @@ $script:rate = 0.0
 $script:lastBytes = [double]0
 $script:lastTime = Get-Date
 $script:filesDone = 0
+$script:assetSize = @{}
+$script:dlDone = $false
+$script:dlError = ''
 
 function Save-Memo([string]$path) {
     Set-Content -LiteralPath $dumpMemo -Value $path -Encoding UTF8
@@ -202,6 +205,15 @@ function Start-Download {
         $script:msg = 'The file list from GitHub could not be read.'
         return
     }
+    # Exact zip sizes from the GitHub API: a finished download is checked against its real size (the json
+    # bytes are the unpacked file sizes, a little smaller than the stored zip) and a complete part left on
+    # disk by an earlier run is kept instead of fetched again.
+    try {
+        $wc1 = New-Object System.Net.WebClient
+        $wc1.Headers.Add('User-Agent', 'RaidersPC-setup')
+        $rel = $wc1.DownloadString('https://api.github.com/repos/Coolsbiii/splatoon-raiders-pc/releases/tags/raiders-dump') | ConvertFrom-Json
+        foreach ($a in $rel.assets) { $script:assetSize[[string]$a.name] = [double]$a.size }
+    } catch { }
     if ($script:parts.Count -lt 1) {
         $script:phase = 'failed'
         $script:msg = 'The GitHub release listed no game file parts.'
@@ -235,16 +247,34 @@ function Start-NextPart {
     while ($script:curIndex -lt $script:parts.Count) {
         $p = $script:parts[$script:curIndex]
         $final = Join-Path $partsDir $p.name
-        if ((Test-Path -LiteralPath $final) -and ((Get-Item -LiteralPath $final).Length -eq [long]$p.bytes)) {
+        $want = 0.0
+        if ($script:assetSize.ContainsKey($p.name)) { $want = [double]$script:assetSize[$p.name] }
+        if (Test-Path -LiteralPath $final) {
+            $have = (Get-Item -LiteralPath $final).Length
+            if ($want -le 0 -or $have -eq [long]$want) {
+                $script:bytesBefore += [double]$p.bytes
+                $script:curIndex++
+                continue
+            }
+        }
+        $script:curFile = $final
+        $script:curTmp = $final + '.part'
+        if ((Test-Path -LiteralPath $script:curTmp) -and $want -gt 0 -and ((Get-Item -LiteralPath $script:curTmp).Length -eq [long]$want)) {
+            Move-Item -LiteralPath $script:curTmp -Destination $final -Force
             $script:bytesBefore += [double]$p.bytes
             $script:curIndex++
             continue
         }
-        $script:curFile = $final
-        $script:curTmp = $final + '.part'
         if (Test-Path -LiteralPath $script:curTmp) { Remove-Item -LiteralPath $script:curTmp -Force -ErrorAction SilentlyContinue }
+        $script:dlDone = $false
+        $script:dlError = ''
         $script:wc = New-Object System.Net.WebClient
         $script:wc.Headers.Add('User-Agent', 'RaidersPC-setup')
+        $script:wc.add_DownloadFileCompleted({
+            param($sender, $ev)
+            if ($ev.Error) { $script:dlError = $ev.Error.Message }
+            $script:dlDone = $true
+        })
         try {
             $script:wc.DownloadFileAsync([Uri]($releaseUrl + '/' + $p.name), $script:curTmp)
         } catch {
@@ -310,23 +340,31 @@ function Tick-Download {
     $bar.Value = [int][Math]::Max(0, [Math]::Min(600, [Math]::Round($pct * 10)))
     $stepLabel.Text = ('Downloading the game files: part {0} of {1}' -f ($script:curIndex + 1), $script:parts.Count)
     $pctLabel.Text = ('{0}%  -  {1:N1} of {2:N1} GB downloaded  -  {3:N1} MB/s{4}' -f [int][Math]::Round($pct), ($totalDone / 1GB), ($script:totalBytes / 1GB), ($script:rate / 1MB), $eta)
-    if (-not $script:wc.IsBusy) {
-        $ok = (Test-Path -LiteralPath $script:curTmp) -and ((Get-Item -LiteralPath $script:curTmp).Length -eq [long]$p.bytes)
-        if ($ok) {
-            Move-Item -LiteralPath $script:curTmp -Destination $script:curFile -Force
-            $script:bytesBefore += [double]$p.bytes
-            $script:curIndex++
-            $script:lastBytes = 0.0
-            $script:lastTime = Get-Date
-            $script:wc = $null
-            Start-NextPart
+    if ($script:wc.IsBusy) { return }
+    if (-not $script:dlDone) { return }   # the completion event is still on its way
+    $want = 0.0
+    if ($script:assetSize.ContainsKey($p.name)) { $want = [double]$script:assetSize[$p.name] }
+    $got = [double]0
+    if (Test-Path -LiteralPath $script:curTmp) { $got = (Get-Item -LiteralPath $script:curTmp).Length }
+    $ok = ($script:dlError -eq '') -and ($got -gt 0) -and ($want -le 0 -or $got -eq [long]$want)
+    if ($ok) {
+        Move-Item -LiteralPath $script:curTmp -Destination $script:curFile -Force
+        $script:bytesBefore += [double]$p.bytes
+        $script:curIndex++
+        $script:lastBytes = 0.0
+        $script:lastTime = Get-Date
+        $script:wc = $null
+        Start-NextPart
+    } else {
+        $script:phase = 'failed'
+        if ($script:dlError) {
+            $script:msg = ('Download of {0} failed: {1} Press Retry: finished parts are kept.' -f $p.name, $script:dlError)
+        } elseif ($want -gt 0 -and $got -ne [long]$want) {
+            $script:msg = ('Download of {0} stopped early ({1:N0} MB of {2:N0} MB). Press Retry: finished parts are kept.' -f $p.name, ($got / 1MB), ($want / 1MB))
         } else {
-            $got = 0
-            if (Test-Path -LiteralPath $script:curTmp) { $got = (Get-Item -LiteralPath $script:curTmp).Length }
-            $script:phase = 'failed'
-            $script:msg = ('Download of {0} stopped early ({1:N0} MB of {2:N0} MB). Press Retry: finished parts are kept.' -f $p.name, ($got / 1MB), ($p.bytes / 1MB))
-            $script:wc = $null
+            $script:msg = ('Download of {0} failed. Press Retry: finished parts are kept.' -f $p.name)
         }
+        $script:wc = $null
     }
 }
 
