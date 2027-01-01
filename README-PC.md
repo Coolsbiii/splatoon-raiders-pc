@@ -17,16 +17,20 @@ mouse or an Xbox pad cannot aim up or down. The full control table is [docs/CONT
 1. **Unzip** `raiders-pc-setup-<version>.zip` from the
    [latest release](https://github.com/Coolsbiii/splatoon-raiders-pc/releases/latest) anywhere with space,
    e.g. `C:\RaidersPC-setup`.
-2. **Set it up: double-click `Setup.bat`** in the unzipped folder. A window asks for your dump folder
-   (the one with `base\` and `updates\65536\`, or `exefs\` + `romfs\`, or a `.nup` file), then shows
-   the step it is on, a progress bar and the minutes left; when it is done the **Play** button starts
-   the game. It runs the bundled upstream installer into `.\RaidersPC`: lift, compile, shader caches,
-   keyboard prompts. First install takes about 20-30 minutes and needs ~6 GB free besides the dump; if
-   it stops, press **Retry** (or run `Setup.bat` again) and it resumes. From PowerShell the same
-   setup is `powershell -ExecutionPolicy Bypass -File .\Setup-Raiders-PC.ps1 -Dump "<dump folder>"`.
-   **No game files on the PC yet?** Double-click **`Get-Dump.bat`** instead: it downloads the
-   Splatoon Raiders files (8 parts, about 13 GB, from this project's `raiders-dump` release) into
-   `parts\`, unpacks them into `RaidersDump\` and then opens the setup window on that folder.
+2. **Double-click `Setup.bat`** in the unzipped folder. One window opens and does everything by
+   itself, with a red/green status row for each stage and one big button:
+   - **1. Game files** — if the PC has no Splatoon Raiders files yet, it downloads them (about
+     13 GB, from this project's `raiders-dump` release) and unpacks them into `RaidersDump\`.
+     If you have your own dump, press **Use my own dump...** instead and pick its folder (`base\`
+     and `updates\65536\`, or `exefs\` + `romfs\`, or a `.nup` file).
+   - **2. Build the game** — the bundled installer lifts, compiles and prepares the shader
+     caches into `.\RaidersPC` (about 15-25 minutes; needs ~6 GB free). Ninja's object count
+     drives the bar. If it stops, press **RETRY** and it resumes.
+   - **3. Play** — the button turns **PLAY**; it starts `RaidersPC\Play.bat`. You can close the
+     window at any time: the work keeps going and `Setup.bat` shows where it is when reopened.
+   From PowerShell the same build is
+   `powershell -ExecutionPolicy Bypass -File .\Setup-Raiders-PC.ps1 -Dump "<dump folder>"`.
+   (`Get-Dump.bat` opens the same window.)
 3. **Start the game** with `RaidersPC\Play.bat`.
 4. **In the game's own Options**, set **Motion Controls** to **Off** (once; it is saved in your save).
 5. **F1** opens the PC menu (Controls, Screen, Game tabs); the controls are [docs/CONTROLS-PC.md](docs/CONTROLS-PC.md).
