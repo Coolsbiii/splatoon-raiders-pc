@@ -55,7 +55,7 @@ static void c0_lay_set(VkExec *ex, const GfxShader *cs) {
     c0_push = ex->push[1];
 }
 
-enum { W_PROGRAM, W_SHADER, W_PIPELINE, W_NO_VS, W_INDEX, W_UB, W_BIND, W_SSBO_ALIGN, W_SSBO_SLOT, W_RESTART, W_INDIRECT, W_FAULT_SKIP, W_FAULT_SKIP2, W_SKIP_VS, W_SKIP_FS, W_RESET, W_GEOMETRY, W_LIST_RESTART, W_COUNT };
+enum { W_PROGRAM, W_SHADER, W_PIPELINE, W_NO_VS, W_INDEX, W_UB, W_BIND, W_SSBO_ALIGN, W_SSBO_SLOT, W_RESTART, W_INDIRECT, W_FAULT_SKIP, W_FAULT_SKIP2, W_SKIP_VS, W_SKIP_FS, W_SKIP_CS, W_RESET, W_GEOMETRY, W_LIST_RESTART, W_COUNT };
 
 static void warn_once(int key, const char *fmt, ...) {
     static volatile int32_t seen[W_COUNT];
@@ -3187,6 +3187,13 @@ static int skip_fs_listed(const VkExec *ex) {
     return skip_listed(ex, NVN_STAGE_FS, &sl, "TOTK_SKIP_FS", W_SKIP_FS, "DKB_SKIP_FS is active: draws of the listed NVN 2 fragment stages are skipped");
 }
 
+// DKB_SKIP_CS (debug, for bisecting a faulting compute shader: see DKB_SKIP_FS): dispatches whose compute stage
+// origin is listed are dropped.
+static int skip_cs_listed(const VkExec *ex) {
+    static SkipList sl = {-1};
+    return skip_listed(ex, NVN_STAGE_CS, &sl, "TOTK_SKIP_CS", W_SKIP_CS, "DKB_SKIP_CS is active: dispatches of the listed NVN 2 compute stages are skipped");
+}
+
 static struct { int on, valid, has_fs, has_gs; MemoKey k; const GfxShader *vs, *fs, *gs; } SM = {-1};
 
 // Numeric handles are relative to the active descriptor tables. Keep the per-handle memos only while those tables
@@ -4066,6 +4073,7 @@ static void op_dispatch(VkExec *ex, const p_dispatch *d) {
     int present;
     const GfxShader *cs = shader_for(ex, NVN_STAGE_CS, &present, NULL, 0);   // synchronous: a skipped dispatch changes results
     if (!cs) return;
+    if (skip_cs_listed(ex)) { ex->recorded++; note_work(ex, 2, 0); return; }
     log_dispatch_once(ex, cs, d);
     if (raiders_upscaler(cs)) {   // never compiled: the driver needs minutes for it, and a blit stands in for its output
         vk_exec_barrier(ex);

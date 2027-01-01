@@ -313,6 +313,9 @@ jobs:
           TOTK_UB_BATCH: '0'
           TOTK_SPLIT_DRAWS: '0'
           DKB_SKIP_FS: '8a0f095aef5b62f2,6a71dad467a900e1,90b41976ff3d5247,dbcae0ae19729b66,ba82609f68908743,3bbe64f7c3b4a705,6154730d7fddfaf9,fd574d2b2f9b3128,1a856d5d3d408735'
+          # run 29 got past those draws and died right after the compute dispatch named last in its
+          # breadcrumb: skip that compute stage too (DKB_SKIP_CS, new in the runtime).
+          DKB_SKIP_CS: '20ce8fa19e5349c2'
         timeout-minutes: 130
         run: |
           python scripts/playtest/run_playtest.py --install C:\spr --out C:\playtest --mode route
