@@ -85,39 +85,78 @@ $red = [System.Drawing.Color]::FromArgb(190, 40, 40)
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'Splatoon Raiders PC'
-$form.ClientSize = New-Object System.Drawing.Size(700, 462)
+$form.ClientSize = New-Object System.Drawing.Size(700, 566)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
 $form.BackColor = [System.Drawing.Color]::FromArgb(246, 247, 250)
 $form.Font = New-Object System.Drawing.Font('Segoe UI', 10)
 
+# official key art (assets\hero.jpg, assets\logo.png) shipped beside this script; the window works without it
+$script:art = @()
+function Load-Art([string]$name) {
+    try {
+        $p = Join-Path $here ('assets\' + $name)
+        if (-not (Test-Path -LiteralPath $p)) { return $null }
+        $bytes = [System.IO.File]::ReadAllBytes($p)
+        $ms = New-Object System.IO.MemoryStream
+        $ms.Write($bytes, 0, $bytes.Length)
+        $ms.Position = 0
+        $script:art += $ms
+        return [System.Drawing.Image]::FromStream($ms)
+    } catch { return $null }
+}
+
 $banner = New-Object System.Windows.Forms.Panel
 $banner.Location = New-Object System.Drawing.Point(0, 0)
-$banner.Size = New-Object System.Drawing.Size(700, 86)
+$banner.Size = New-Object System.Drawing.Size(700, 190)
 $banner.BackColor = $navy
 $form.Controls.Add($banner)
 
-$titleLbl = New-Object System.Windows.Forms.Label
-$titleLbl.Text = 'Splatoon Raiders PC'
-$titleLbl.Font = New-Object System.Drawing.Font('Segoe UI', 20, [System.Drawing.FontStyle]::Bold)
-$titleLbl.ForeColor = [System.Drawing.Color]::White
-$titleLbl.BackColor = $navy
-$titleLbl.Location = New-Object System.Drawing.Point(24, 12)
-$titleLbl.Size = New-Object System.Drawing.Size(650, 38)
-$banner.Controls.Add($titleLbl)
+$heroImg = Load-Art 'hero.jpg'
+if ($heroImg -ne $null) {
+    $heroPic = New-Object System.Windows.Forms.PictureBox
+    $heroPic.Image = $heroImg
+    $heroPic.SizeMode = 'Zoom'
+    $heroPic.BackColor = $navy
+    $heroPic.Location = New-Object System.Drawing.Point(390, 0)
+    $heroPic.Size = New-Object System.Drawing.Size(310, 190)
+    $heroPic.TabStop = $false
+    $banner.Controls.Add($heroPic)
+}
+
+$logoImg = Load-Art 'logo.png'
+if ($logoImg -ne $null) {
+    $logoPic = New-Object System.Windows.Forms.PictureBox
+    $logoPic.Image = $logoImg
+    $logoPic.SizeMode = 'Zoom'
+    $logoPic.BackColor = $navy
+    $logoPic.Location = New-Object System.Drawing.Point(14, 4)
+    $logoPic.Size = New-Object System.Drawing.Size(220, 146)
+    $logoPic.TabStop = $false
+    $banner.Controls.Add($logoPic)
+} else {
+    $titleLbl = New-Object System.Windows.Forms.Label
+    $titleLbl.Text = 'Splatoon Raiders PC'
+    $titleLbl.Font = New-Object System.Drawing.Font('Segoe UI', 20, [System.Drawing.FontStyle]::Bold)
+    $titleLbl.ForeColor = [System.Drawing.Color]::White
+    $titleLbl.BackColor = $navy
+    $titleLbl.Location = New-Object System.Drawing.Point(24, 12)
+    $titleLbl.Size = New-Object System.Drawing.Size(350, 38)
+    $banner.Controls.Add($titleLbl)
+}
 
 $subLbl = New-Object System.Windows.Forms.Label
-$subLbl.Text = 'Get the game files, build the game, play. One window, nothing to type.'
+$subLbl.Text = 'Game files, build, play. Nothing to type.'
 $subLbl.Font = New-Object System.Drawing.Font('Segoe UI', 10)
 $subLbl.ForeColor = [System.Drawing.Color]::FromArgb(190, 200, 220)
 $subLbl.BackColor = $navy
-$subLbl.Location = New-Object System.Drawing.Point(26, 52)
-$subLbl.Size = New-Object System.Drawing.Size(650, 24)
+$subLbl.Location = New-Object System.Drawing.Point(24, 154)
+$subLbl.Size = New-Object System.Drawing.Size(354, 24)
 $banner.Controls.Add($subLbl)
 
 $card = New-Object System.Windows.Forms.Panel
-$card.Location = New-Object System.Drawing.Point(24, 102)
+$card.Location = New-Object System.Drawing.Point(24, 206)
 $card.Size = New-Object System.Drawing.Size(652, 180)
 $card.BackColor = [System.Drawing.Color]::White
 $card.BorderStyle = 'FixedSingle'
@@ -159,7 +198,7 @@ for ($i = 0; $i -lt 3; $i++) {
 }
 
 $bar = New-Object System.Windows.Forms.ProgressBar
-$bar.Location = New-Object System.Drawing.Point(24, 300)
+$bar.Location = New-Object System.Drawing.Point(24, 404)
 $bar.Size = New-Object System.Drawing.Size(400, 26)
 $bar.Minimum = 0
 $bar.Maximum = 1000
@@ -169,7 +208,7 @@ $pctLabel = New-Object System.Windows.Forms.Label
 $pctLabel.Text = 'Ready when you are.'
 $pctLabel.Font = New-Object System.Drawing.Font('Segoe UI', 10)
 $pctLabel.ForeColor = $ink
-$pctLabel.Location = New-Object System.Drawing.Point(24, 330)
+$pctLabel.Location = New-Object System.Drawing.Point(24, 434)
 $pctLabel.Size = New-Object System.Drawing.Size(400, 24)
 $form.Controls.Add($pctLabel)
 
@@ -180,32 +219,32 @@ $btnMain.ForeColor = [System.Drawing.Color]::White
 $btnMain.BackColor = $green
 $btnMain.FlatStyle = 'Flat'
 $btnMain.FlatAppearance.BorderSize = 0
-$btnMain.Location = New-Object System.Drawing.Point(448, 296)
+$btnMain.Location = New-Object System.Drawing.Point(448, 400)
 $btnMain.Size = New-Object System.Drawing.Size(228, 68)
 $btnMain.Enabled = $false
 $form.Controls.Add($btnMain)
 
 $btnOwn = New-Object System.Windows.Forms.Button
 $btnOwn.Text = 'Use my own dump...'
-$btnOwn.Location = New-Object System.Drawing.Point(24, 378)
+$btnOwn.Location = New-Object System.Drawing.Point(24, 482)
 $btnOwn.Size = New-Object System.Drawing.Size(150, 32)
 $form.Controls.Add($btnOwn)
 
 $btnControls = New-Object System.Windows.Forms.Button
 $btnControls.Text = 'Controls & devices...'
-$btnControls.Location = New-Object System.Drawing.Point(180, 378)
+$btnControls.Location = New-Object System.Drawing.Point(180, 482)
 $btnControls.Size = New-Object System.Drawing.Size(158, 32)
 $form.Controls.Add($btnControls)
 
 $btnLog = New-Object System.Windows.Forms.Button
 $btnLog.Text = 'Show log'
-$btnLog.Location = New-Object System.Drawing.Point(344, 378)
+$btnLog.Location = New-Object System.Drawing.Point(344, 482)
 $btnLog.Size = New-Object System.Drawing.Size(88, 32)
 $form.Controls.Add($btnLog)
 
 $btnFolder = New-Object System.Windows.Forms.Button
 $btnFolder.Text = 'Open folder'
-$btnFolder.Location = New-Object System.Drawing.Point(438, 378)
+$btnFolder.Location = New-Object System.Drawing.Point(438, 482)
 $btnFolder.Size = New-Object System.Drawing.Size(106, 32)
 $form.Controls.Add($btnFolder)
 
@@ -213,7 +252,7 @@ $tipLbl = New-Object System.Windows.Forms.Label
 $tipLbl.Text = 'You can close this window at any time: it keeps working. Open Setup.bat again to see where it is.'
 $tipLbl.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
 $tipLbl.ForeColor = $dim
-$tipLbl.Location = New-Object System.Drawing.Point(24, 424)
+$tipLbl.Location = New-Object System.Drawing.Point(24, 528)
 $tipLbl.Size = New-Object System.Drawing.Size(652, 24)
 $form.Controls.Add($tipLbl)
 

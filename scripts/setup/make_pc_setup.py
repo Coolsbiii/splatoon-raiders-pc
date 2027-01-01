@@ -77,6 +77,13 @@ def main():
                     sys.exit(f'missing {p}')
                 dst.write(p, f'{ROOT}/{name}')
                 count += 1
+            # official game art shown in the setup and controls windows (optional at run time)
+            art = HERE / 'assets'
+            if art.is_dir():
+                for p in sorted(art.iterdir()):
+                    if p.is_file():
+                        dst.write(p, f'{ROOT}/assets/{p.name}')
+                        count += 1
             if not README.is_file():
                 sys.exit(f'missing {README}')
             dst.write(README, f'{ROOT}/README-PC.md')

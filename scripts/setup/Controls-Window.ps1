@@ -269,26 +269,53 @@ function Get-KeyPress([string]$label) {
 # ---------------------------------------------------------------- the window
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'Splatoon Raiders PC - Controls & devices'
-$form.ClientSize = New-Object System.Drawing.Size(780, 672)
+$form.ClientSize = New-Object System.Drawing.Size(780, 710)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
 $form.BackColor = [System.Drawing.Color]::FromArgb(246, 247, 250)
 $form.Font = New-Object System.Drawing.Font('Segoe UI', 10)
 
+# official key art (assets\hero.jpg) shipped beside this script; the window works without it
+$script:art = @()
+function Load-Art([string]$name) {
+    try {
+        $p = Join-Path $here ('assets\' + $name)
+        if (-not (Test-Path -LiteralPath $p)) { return $null }
+        $bytes = [System.IO.File]::ReadAllBytes($p)
+        $ms = New-Object System.IO.MemoryStream
+        $ms.Write($bytes, 0, $bytes.Length)
+        $ms.Position = 0
+        $script:art += $ms
+        return [System.Drawing.Image]::FromStream($ms)
+    } catch { return $null }
+}
+
 $banner = New-Object System.Windows.Forms.Panel
 $banner.Location = New-Object System.Drawing.Point(0, 0)
-$banner.Size = New-Object System.Drawing.Size(780, 66)
+$banner.Size = New-Object System.Drawing.Size(780, 104)
 $banner.BackColor = $navy
 $form.Controls.Add($banner)
 
+$heroImg = Load-Art 'hero.jpg'
+if ($heroImg -ne $null) {
+    $heroPic = New-Object System.Windows.Forms.PictureBox
+    $heroPic.Image = $heroImg
+    $heroPic.SizeMode = 'Zoom'
+    $heroPic.BackColor = $navy
+    $heroPic.Location = New-Object System.Drawing.Point(560, 0)
+    $heroPic.Size = New-Object System.Drawing.Size(220, 104)
+    $heroPic.TabStop = $false
+    $banner.Controls.Add($heroPic)
+}
+
 $title = New-Object System.Windows.Forms.Label
 $title.Text = 'Controls & devices'
-$title.Font = New-Object System.Drawing.Font('Segoe UI', 18, [System.Drawing.FontStyle]::Bold)
+$title.Font = New-Object System.Drawing.Font('Segoe UI', 20, [System.Drawing.FontStyle]::Bold)
 $title.ForeColor = [System.Drawing.Color]::White
 $title.BackColor = $navy
-$title.Location = New-Object System.Drawing.Point(22, 8)
-$title.Size = New-Object System.Drawing.Size(500, 32)
+$title.Location = New-Object System.Drawing.Point(22, 14)
+$title.Size = New-Object System.Drawing.Size(500, 38)
 $banner.Controls.Add($title)
 
 $subTitle = New-Object System.Windows.Forms.Label
@@ -296,13 +323,13 @@ $subTitle.Text = 'Pick what you play with, see every button, change any of them.
 $subTitle.Font = New-Object System.Drawing.Font('Segoe UI', 9.5)
 $subTitle.ForeColor = [System.Drawing.Color]::FromArgb(190, 200, 220)
 $subTitle.BackColor = $navy
-$subTitle.Location = New-Object System.Drawing.Point(24, 40)
-$subTitle.Size = New-Object System.Drawing.Size(740, 22)
+$subTitle.Location = New-Object System.Drawing.Point(24, 58)
+$subTitle.Size = New-Object System.Drawing.Size(520, 22)
 $banner.Controls.Add($subTitle)
 
 # device card
 $devCard = New-Object System.Windows.Forms.Panel
-$devCard.Location = New-Object System.Drawing.Point(24, 80)
+$devCard.Location = New-Object System.Drawing.Point(24, 116)
 $devCard.Size = New-Object System.Drawing.Size(732, 164)
 $devCard.BackColor = $cardBg
 $devCard.BorderStyle = 'FixedSingle'
@@ -396,12 +423,12 @@ $bindsHead = New-Object System.Windows.Forms.Label
 $bindsHead.Text = '2. Every button and what it does'
 $bindsHead.Font = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)
 $bindsHead.ForeColor = $ink
-$bindsHead.Location = New-Object System.Drawing.Point(26, 252)
+$bindsHead.Location = New-Object System.Drawing.Point(26, 288)
 $bindsHead.Size = New-Object System.Drawing.Size(500, 24)
 $form.Controls.Add($bindsHead)
 
 $panel = New-Object System.Windows.Forms.Panel
-$panel.Location = New-Object System.Drawing.Point(24, 280)
+$panel.Location = New-Object System.Drawing.Point(24, 316)
 $panel.Size = New-Object System.Drawing.Size(732, 316)
 $panel.BackColor = $cardBg
 $panel.BorderStyle = 'FixedSingle'
@@ -512,7 +539,7 @@ function Build-Rows {
 
 $btnReset = New-Object System.Windows.Forms.Button
 $btnReset.Text = 'Reset all buttons'
-$btnReset.Location = New-Object System.Drawing.Point(24, 610)
+$btnReset.Location = New-Object System.Drawing.Point(24, 648)
 $btnReset.Size = New-Object System.Drawing.Size(140, 36)
 $btnReset.Add_Click({
     try {
@@ -533,13 +560,13 @@ $saveNote = New-Object System.Windows.Forms.Label
 $saveNote.Text = 'Every change saves at once (spr.ini; it waits for the first build if the game is not built yet) and applies the next time the game starts.'
 $saveNote.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
 $saveNote.ForeColor = $dim
-$saveNote.Location = New-Object System.Drawing.Point(176, 612)
+$saveNote.Location = New-Object System.Drawing.Point(176, 650)
 $saveNote.Size = New-Object System.Drawing.Size(480, 34)
 $form.Controls.Add($saveNote)
 
 $btnClose = New-Object System.Windows.Forms.Button
 $btnClose.Text = 'Close'
-$btnClose.Location = New-Object System.Drawing.Point(664, 608)
+$btnClose.Location = New-Object System.Drawing.Point(664, 646)
 $btnClose.Size = New-Object System.Drawing.Size(90, 38)
 $btnClose.Add_Click({ $form.Close() })
 $form.Controls.Add($btnClose)
