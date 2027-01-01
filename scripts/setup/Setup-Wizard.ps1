@@ -472,6 +472,7 @@ function Start-Setup([string]$dumpPath) {
     $script:attachPid = 0
     $script:running = $true
     $script:phaseUi = 'running'
+    try { $null = $p.Handle } catch { }   # cache the handle so ExitCode stays readable after it exits
     Set-Content -LiteralPath $runMemo -Value ("{0}`n{1}`n{2}" -f $p.Id, $logFile, $dumpPath) -Encoding UTF8
     $whereLabel.Text = ("Dump: {0}`r`nInto: {1}" -f $dumpPath, $dest)
 }
