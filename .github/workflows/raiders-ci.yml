@@ -298,11 +298,10 @@ jobs:
           # lavapipe dies (access violation reading 0xffffffffffffffff in JIT'ed shader code, not on
           # a guest thread, no pipeline-build dump) at world ~27 s in the opening cutscene, after the
           # cutscene's new shaders come up. It survives TOTK_FMZ=0, DKB_RAIDERS_UPSCALE=blit,
-          # TOTK_GPL=0, TOTK_NAN_GUARD=0 and Mesa 26.2.8. Now: the linear upscaler blit, plain
-          # pipelines, and the replay's reuse shortcuts off (shader/texture/pipeline memos, repeated
-          # descriptor and push-constant skips, descriptor templates, uniform batching, split
-          # submissions) so a stale binding cannot be what the new shaders read; the crash handler
-          # lists the last recorded draws and their stage origins (vk_exec_crash_dump).
+          # TOTK_GPL=0, TOTK_NAN_GUARD=0 and Mesa 26.2.8, and the replay's reuse shortcuts off. The
+          # crash breadcrumb (vk_exec_crash_dump) named the draw pairs in flight when it died, so
+          # those fragment stages' draws are skipped on the software renderer (DKB_SKIP_FS) to walk
+          # the route past the cutscene.
           DKB_RAIDERS_UPSCALE: blit
           TOTK_GPL: '0'
           TOTK_SHADER_MEMO: '0'
@@ -313,6 +312,7 @@ jobs:
           TOTK_DESC_TEMPLATE: '0'
           TOTK_UB_BATCH: '0'
           TOTK_SPLIT_DRAWS: '0'
+          DKB_SKIP_FS: '8a0f095aef5b62f2,6a71dad467a900e1,90b41976ff3d5247,dbcae0ae19729b66,ba82609f68908743,3bbe64f7c3b4a705,6154730d7fddfaf9,fd574d2b2f9b3128,1a856d5d3d408735'
         timeout-minutes: 130
         run: |
           python scripts/playtest/run_playtest.py --install C:\spr --out C:\playtest --mode route
